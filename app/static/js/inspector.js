@@ -1,7 +1,7 @@
 // Layers panel + property inspector.
 import {
   state, selLayer, select, changed, pushUndo, emit, removeLayer,
-  duplicateLayer, moveLayer, setLayerOrder, PT_TO_MM, MM_TO_PT, FONTS, BLENDS,
+  duplicateLayer, moveLayer, setLayerOrder, PT_TO_MM, MM_TO_PT, FONTS, BLENDS, HEAD_STYLES,
   addLayer, layerDefaults,
 } from './model.js';
 import { draw, syncTextMetrics } from './render.js';
@@ -302,17 +302,41 @@ export function renderInspector() {
     }));
   }
 
-  // ---- line / arrow
+  // ---- line / arrow (straight, bent, any head on either end)
   if (L.type === 'line' || L.type === 'arrow') {
-    body.append(group('Line', b => {
+    if (L.headStyle === undefined) L.headStyle = 'triangle';
+    if (L.curve === undefined) L.curve = 0;
+    body.append(group('Line & arrow', b => {
       b.append(row('Stroke', colorInput(L.stroke, c => { L.stroke = c; changed(); })));
       b.append(unitRow('Width', numInput({ value: L.strokeW * MM_TO_PT, step: 0.25, min: 0, max: 40, onInput: v => { L.strokeW = v * PT_TO_MM; changed(); } }), 'pt'));
       b.append(unitRow('Dash', numInput({ value: L.dash || 0, step: 0.5, min: 0, max: 40, onInput: v => { L.dash = v; changed(); } }), 'mm'));
-      if (L.type === 'arrow') {
-        b.append(row('Heads', seg([{ value: 'end', label: 'End' }, { value: 'both', label: 'Both' }, { value: 'none', label: 'None' }], L.arrow,
-          val => { L.arrow = val; changed(); emit('selection'); })));
-        b.append(unitRow('Head size', numInput({ value: L.head || 2.2, step: 0.25, min: 0.5, max: 20, onInput: v => { L.head = v; changed(); } }), 'mm'));
+      b.append(row('Heads', seg([{ value: 'none', label: 'None' }, { value: 'end', label: 'End' }, { value: 'both', label: 'Both' }], L.arrow,
+        val => { L.arrow = val; changed(); emit('selection'); })));
+      if (L.arrow && L.arrow !== 'none') {
+        b.append(row('Tip', seg(HEAD_STYLES.map(s => ({ value: s.id, label: s.label })), L.headStyle,
+          val => { L.headStyle = val; changed(); emit('selection'); })));
+        b.append(unitRow('Tip size', numInput({ value: L.head || 2.2, step: 0.25, min: 0.4, max: 20, onInput: v => { L.head = v; changed(); } }), 'mm'));
       }
+      // bend: drag the diamond on the curve, or type a signed offset in mm
+      const bendNum = numInput({ value: L.curve, step: 1, min: -200, max: 200, onInput: v => { L.curve = v; changed(); } });
+      const bendSlider = h('input');
+      bendSlider.type = 'range'; bendSlider.min = -60; bendSlider.max = 60; bendSlider.step = 1;
+      bendSlider.value = Math.round(L.curve);
+      bendSlider.addEventListener('input', () => {
+        L.curve = parseFloat(bendSlider.value);
+        bendNum.value = L.curve;
+        changed(); draw();
+      });
+      b.append(row('Bend', bendSlider));
+      const straight = h('button', 'minibtn', '⟲');
+      straight.title = 'Straighten (bend = 0)';
+      straight.addEventListener('click', () => {
+        pushUndo(); L.curve = 0; bendSlider.value = 0; bendNum.value = 0;
+        changed(); draw(); emit('selection');
+      });
+      const bendRow = h('div', 'row');
+      bendRow.append(h('label', '', 'Bend mm'), bendNum, h('span', 'unit', 'mm'), straight);
+      b.append(bendRow);
     }));
   }
 

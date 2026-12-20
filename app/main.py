@@ -9,6 +9,7 @@ Run: python3 -m uvicorn app.main:app --port 8770
 from __future__ import annotations
 
 import base64
+import hmac
 import io
 import json
 import os
@@ -18,12 +19,16 @@ import time
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(APP_DIR, "static")
 BUILD_TAG = "0.1.0"
+# When the app is hosted beyond loopback, FL_TOKEN gates "/" and "/api/*".
+# The token may be supplied once as ?token=... and is then kept in a cookie.
+TOKEN = os.environ.get("FL_TOKEN", "").strip()
+COOKIE = "fl_token"
 AUTOSAVE_DIR = os.path.expanduser("~/Library/Application Support/FigureLab")
 AUTOSAVE_PATH = os.path.join(AUTOSAVE_DIR, "autosave.figurelab")
 IS_MAC = platform.system() == "Darwin"
@@ -32,12 +37,38 @@ MAX_STORED_PX = 4096
 app = FastAPI(title="FigureLab", version=BUILD_TAG)
 
 
+LOGIN_PAGE = """<!doctype html><meta charset=utf-8><title>FigureLab</title>
+<style>body{font:14px -apple-system,Helvetica,Arial;background:#14161a;color:#e6e9ee;margin:0;
+display:grid;place-content:center;height:100vh;text-align:center}
+code{background:#21252c;padding:2px 6px;border-radius:4px}</style>
+<h2 style="margin:0 0 8px">FigureLab</h2>
+<p style="color:#a7aeba;margin:0">This server needs an access token.<br>
+Open <code>/?token=YOUR_TOKEN</code> once — the browser will remember it.</p>"""
+
+
+def _authorized(request: Request) -> bool:
+    if not TOKEN:
+        return True
+    given = request.query_params.get("token", "")
+    if given and hmac.compare_digest(given, TOKEN):
+        return True
+    return hmac.compare_digest(request.cookies.get(COOKIE, ""), TOKEN)
+
+
 @app.middleware("http")
-async def _no_store(request: Request, call_next):
+async def _guard_and_cache(request: Request, call_next):
+    path = request.url.path
+    if TOKEN and (path == "/" or path.startswith("/api/")):
+        if not _authorized(request):
+            if path == "/":
+                return HTMLResponse(LOGIN_PAGE, status_code=401)
+            return JSONResponse({"ok": False, "error": "unauthorized", "need_token": True}, status_code=401)
     resp = await call_next(request)
-    p = request.url.path
-    if p == "/" or p.startswith("/static/") or p.startswith("/api/"):
+    if path == "/" or path.startswith("/static/") or path.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-store, max-age=0"
+    if TOKEN and request.query_params.get("token", ""):
+        # pin the token in a cookie so later requests (and a bare reload) stay signed in
+        resp.set_cookie(COOKIE, TOKEN, max_age=30 * 24 * 3600, samesite="lax", path="/")
     return resp
 
 
@@ -57,6 +88,7 @@ async def health():
         "platform": platform.system(),
         "mac_dialogs": IS_MAC,
         "autosave": AUTOSAVE_PATH,
+        "auth": bool(TOKEN),
     }
 
 

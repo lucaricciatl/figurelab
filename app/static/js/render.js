@@ -1,7 +1,7 @@
 // Canvas renderer: page, layers, vignette compositing, rulers, selection chrome.
 import {
   state, PX_PER_MM, PT_TO_MM, layerCenter, layerSize, layerCorners, layerBBox,
-  hitLayer, selLayer, rotPt,
+  hitLayer, selLayer, rotPt, curveCtrl, curvePointAt,
 } from './model.js';
 import { getAsset, vignetteCanvas } from './assets.js';
 
@@ -162,24 +162,68 @@ function paintScaleBar(ctx, L) {
   }
 }
 
-function paintLine(ctx, L) {
-  const a = { x: L.x1, y: L.y1 }, b = { x: L.x2, y: L.y2 };
-  ctx.strokeStyle = L.stroke; ctx.lineWidth = L.strokeW; ctx.lineCap = 'round';
-  ctx.setLineDash(L.dash > 0 ? [L.dash, L.dash * 0.8] : []);
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  ctx.setLineDash([]);
-  const ang = Math.atan2(b.y - a.y, b.x - a.x);
-  const hs = Math.max(0.5, L.head || 2.2);
-  const drawHead = (p, angIn) => {
+// Arrow-head shapes in document coordinates, shared by the canvas and the SVG writer.
+// `ang` is the direction of travel (radians) at the tip `p`.
+export function headGeometry(style, p, ang, s) {
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+  const nx = -uy, ny = ux;
+  const back = (d, w = 0) => ({ x: p.x - ux * d + nx * w, y: p.y - uy * d + ny * w });
+  switch (style) {
+    case 'open': return { kind: 'polyline', pts: [back(s, s * 0.5), p, back(s, -s * 0.5)] };
+    case 'tee': return { kind: 'line', pts: [back(0, s * 0.6), back(0, -s * 0.6)] };
+    case 'dot': return { kind: 'circle', center: back(s * 0.3), r: s * 0.32 };
+    case 'stealth': return { kind: 'poly', pts: [p, back(s, s * 0.48), back(s * 0.62, 0), back(s, -s * 0.48)] };
+    default: return { kind: 'poly', pts: [p, back(s, s * 0.45), back(s, -s * 0.45)] };
+  }
+}
+
+function paintHead(ctx, L, p, ang) {
+  const g = headGeometry(L.headStyle || 'triangle', p, ang, Math.max(0.4, L.head || 2.2));
+  ctx.save();
+  ctx.fillStyle = L.stroke;
+  ctx.strokeStyle = L.stroke;
+  ctx.lineWidth = Math.max(0.05, L.strokeW);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'miter';
+  if (g.kind === 'poly') {
     ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x - hs * Math.cos(angIn - 0.38), p.y - hs * Math.sin(angIn - 0.38));
-    ctx.lineTo(p.x - hs * Math.cos(angIn + 0.38), p.y - hs * Math.sin(angIn + 0.38));
+    g.pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
     ctx.closePath();
-    ctx.fillStyle = L.stroke; ctx.fill();
-  };
-  if (L.arrow === 'end' || L.arrow === 'both') drawHead(b, ang);
-  if (L.arrow === 'both') drawHead(a, ang + Math.PI);
+    ctx.fill();
+  } else if (g.kind === 'polyline') {
+    ctx.beginPath();
+    g.pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+    ctx.stroke();
+  } else if (g.kind === 'line') {
+    ctx.beginPath();
+    ctx.moveTo(g.pts[0].x, g.pts[0].y);
+    ctx.lineTo(g.pts[1].x, g.pts[1].y);
+    ctx.stroke();
+  } else if (g.kind === 'circle') {
+    ctx.beginPath();
+    ctx.arc(g.center.x, g.center.y, g.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function paintLine(ctx, L) {
+  const a = { x: L.x1, y: L.y1 }, b = { x: L.x2, y: L.y2 }, c = curveCtrl(L);
+  ctx.save();
+  ctx.strokeStyle = L.stroke;
+  ctx.lineWidth = L.strokeW;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash(L.dash > 0 ? [L.dash, L.dash * 0.8] : []);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  if (L.curve) ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
+  else ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  ctx.restore();
+  // tangents at the ends come from the control point, so heads follow the bend
+  if (L.arrow === 'end' || L.arrow === 'both') paintHead(ctx, L, b, Math.atan2(b.y - c.y, b.x - c.x));
+  if (L.arrow === 'start' || L.arrow === 'both') paintHead(ctx, L, a, Math.atan2(a.y - c.y, a.x - c.x));
 }
 
 export function paintLayer(ctx, L) {
@@ -357,8 +401,10 @@ export const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
 export function handleDocPositions(L) {
   if (L.type === 'line' || L.type === 'arrow') {
+    const mid = curvePointAt(L, 0.5);
     return [
       { id: 'p1', x: L.x1, y: L.y1 },
+      { id: 'pm', x: mid.x, y: mid.y },
       { id: 'p2', x: L.x2, y: L.y2 },
     ];
   }
@@ -401,7 +447,15 @@ export function drawSelection(ctx) {
     ctx.strokeStyle = '#2f7ef5';
     ctx.lineWidth = 1.25;
     if (L.type === 'line' || L.type === 'arrow') {
-      ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (h.id === 'pm') {
+        // diamond = drag sideways to bend the line
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - 5.5); ctx.lineTo(p.x + 5.5, p.y);
+        ctx.lineTo(p.x, p.y + 5.5); ctx.lineTo(p.x - 5.5, p.y);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
     } else {
       ctx.fillRect(p.x - hs, p.y - hs, hs * 2, hs * 2);
       ctx.strokeRect(p.x - hs + .5, p.y - hs + .5, hs * 2 - 1, hs * 2 - 1);

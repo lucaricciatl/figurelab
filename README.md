@@ -8,11 +8,34 @@ a vector SVG.
 Everything runs on your machine. No build step, no cloud, no account.
 
 ```
-./run.sh          # or double-click FigureLab.command
+./run.sh          # this Mac only, no token — or double-click FigureLab.command
+./host.sh         # LAN hosting, token required (see "Hosting" below)
 ```
 
 Opens http://127.0.0.1:8770. The port is fixed on purpose: a project's autosave lives in
 `~/Library/Application Support/FigureLab/` and the browser remembers the session per origin.
+
+## Hosting
+
+`./host.sh` binds to all interfaces and gates `/` and every `/api/*` call behind a token that
+is generated once into `~/Library/Application Support/FigureLab/token` (0600). Open the URL it
+prints — the token goes into a cookie, so a later bare reload stays signed in. Wrong or missing
+token → 401; static JS/CSS stays open so the page itself can load.
+
+`com.figurelab.server` is installed as a launchd agent (`~/Library/LaunchAgents/`), so the
+server starts at login and is restarted if it dies. Log: `~/Library/Logs/FigureLab.log`.
+
+```
+launchctl kickstart -k gui/$(id -u)/com.figurelab.server   # restart
+launchctl bootout gui/$(id -u)/com.figurelab.server        # stop
+tail -f ~/Library/Logs/FigureLab.log                       # URL + token
+```
+
+Reaching it from another machine means typing that URL once. Two things only work for the
+person sitting at this Mac: the native “Open images…”/save dialogs (they open on this screen),
+and drag & drop of local files. Remote users should upload through the browser file picker that
+appears when native dialogs are unavailable — that path is used automatically off-macOS.
+There is no HTTPS on the LAN: the token is sent in clear text over the local network.
 
 ## What it does
 
@@ -37,9 +60,15 @@ setting and cached, so dragging sliders stays responsive on large images.
 **Layers** — drag to reorder, eye to hide, lock to protect, double-click to rename.
 Opacity 0–100 % and 12 blend modes per layer. Text and shape layers keep vector output.
 
-**Shapes and annotations** — rectangle, ellipse, line, arrow (one or both heads), text,
-panel label (auto-increments a, b, c…), scale bar with physical label. Frames around
-images. Stroke width in pt, dash in mm, fills with independent on/off.
+**Shapes and annotations** — rectangle, ellipse, line, text, panel label (auto-increments
+a, b, c…), scale bar with physical label. Frames around images. Stroke width in pt, dash in
+mm, fills with independent on/off.
+
+**Arrows** — five head styles (solid, stealth, open, tee, dot), on the end, both ends or
+neither, any size. **Curved arrows**: the `B` tool draws a bent arrow, and any arrow or line
+can be re-bent by dragging the diamond at its midpoint or by typing a signed offset in mm
+(“bend +12 mm” bows one way, −12 the other). Heads rotate with the tangent at the bend, on
+screen and in the SVG.
 
 **Transform** — move, eight-handle resize (Shift keeps the aspect ratio), rotate about the
 centre (Shift snaps to 15°). Moving snaps to the page edges/centre and to other layers'
@@ -59,12 +88,13 @@ restored on the next launch.
 | key | action | key | action |
 |---|---|---|---|
 | `V` | select/move | `H` / `Space` | pan |
-| `R` `E` `L` `A` | rect, ellipse, line, arrow | `T` `P` `S` | text, panel label, scale bar |
-| `C` | crop selected image | `0` | fit page |
+| `R` `E` `L` `A` | rect, ellipse, line, arrow | `B` | curved arrow |
+| `T` `P` `S` | text, panel label, scale bar | `0` | fit page |
+| `C` | crop selected image | `⌘`/`Ctrl`+wheel | zoom at cursor |
 | `⌘Z` / `⇧⌘Z` | undo / redo | `⌘D` | duplicate layer |
 | `⌘S` | save project | `⌫` | delete layer |
 | `[` `]` | send back / bring forward | arrows | nudge (Shift = 1 mm) |
-| `⌘`/`Ctrl`+wheel | zoom at cursor | plain wheel | scroll the page |
+| plain wheel | scroll the page | | |
 
 ## Layout of the code
 

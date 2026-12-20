@@ -13,6 +13,13 @@ export const FONTS = [
 ];
 
 export const BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'soft-light', 'difference', 'exclusion', 'luminosity'];
+export const HEAD_STYLES = [
+  { id: 'triangle', label: '▸ Solid' },
+  { id: 'stealth', label: '⤞ Stealth' },
+  { id: 'open', label: '⌄ Open' },
+  { id: 'tee', label: '⫞ Tee' },
+  { id: 'dot', label: '● Dot' },
+];
 
 export const state = {
   doc: null,
@@ -51,8 +58,8 @@ export function layerDefaults(type, extra = {}) {
     },
     rect: { name: 'Rectangle', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: 0.35, dash: 0, radius: 0 },
     ellipse: { name: 'Ellipse', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: 0.35, dash: 0 },
-    line: { name: 'Line', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'none', head: 2.2 },
-    arrow: { name: 'Arrow', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'end', head: 2.2 },
+    line: { name: 'Line', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'none', head: 2.2, headStyle: 'triangle', curve: 0 },
+    arrow: { name: 'Arrow', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'end', head: 2.2, headStyle: 'triangle', curve: 0 },
     text: { name: 'Text', text: 'Text', sizePt: 8, family: FONTS[0].id, bold: false, italic: false, color: '#111318', align: 'left', lh: 1.25 },
     label: { name: 'Label', text: 'a', sizePt: 12, color: '#111318', bold: true, boxed: false, boxColor: '#ffffff' },
     scalebar: { name: 'Scale bar', w: 10, h: 1.1, color: '#111318', label: '5 µm', labelSizePt: 7, ticks: true },
@@ -74,9 +81,33 @@ export function layerCenter(L) {
 }
 export function layerSize(L) {
   if (L.type === 'line' || L.type === 'arrow') {
-    return { w: Math.abs(L.x2 - L.x1), h: Math.abs(L.y2 - L.y1) };
+    const b = layerBBox(L);
+    return { w: b.w, h: b.h };
   }
   return { w: L.w, h: L.h };
+}
+
+// ---- curved lines: a quadratic bezier whose control point sits `curve` mm off the chord
+export function curveCtrl(L) {
+  const ax = L.x1, ay = L.y1, bx = L.x2, by = L.y2;
+  const dx = bx - ax, dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  return {
+    x: (ax + bx) / 2 + (-dy / len) * (L.curve || 0),
+    y: (ay + by) / 2 + (dx / len) * (L.curve || 0),
+  };
+}
+export function curvePointAt(L, t) {
+  const c = curveCtrl(L), u = 1 - t;
+  return {
+    x: u * u * L.x1 + 2 * u * t * c.x + t * t * L.x2,
+    y: u * u * L.y1 + 2 * u * t * c.y + t * t * L.y2,
+  };
+}
+export function curvePolyline(L, n = 32) {
+  const out = [];
+  for (let i = 0; i <= n; i++) out.push(curvePointAt(L, i / n));
+  return out;
 }
 export function rotPt(p, c, deg) {
   const a = (deg || 0) * Math.PI / 180, s = Math.sin(a), co = Math.cos(a);
@@ -87,6 +118,13 @@ export function invRotPt(p, c, deg) {
   return rotPt(p, c, -(deg || 0));
 }
 export function layerCorners(L) {
+  if (L.type === 'line' || L.type === 'arrow') {
+    const b = layerBBox(L);
+    return [
+      { x: b.x, y: b.y }, { x: b.x + b.w, y: b.y },
+      { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h },
+    ];
+  }
   const c = layerCenter(L), sz = layerSize(L);
   const hw = sz.w / 2, hh = sz.h / 2;
   const pts = [
@@ -97,10 +135,11 @@ export function layerCorners(L) {
 }
 export function layerBBox(L) {
   if (L.type === 'line' || L.type === 'arrow') {
-    return {
-      x: Math.min(L.x1, L.x2), y: Math.min(L.y1, L.y2),
-      w: Math.abs(L.x2 - L.x1), h: Math.abs(L.y2 - L.y1),
-    };
+    const pts = (L.curve ? curvePolyline(L, 24) : [{ x: L.x1, y: L.y1 }, { x: L.x2, y: L.y2 }]);
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
   return { x: L.x, y: L.y, w: L.w, h: L.h };
 }
@@ -109,7 +148,10 @@ export function layerBBox(L) {
 export function hitLayer(L, pt, tol = 1.2) {
   if (!L.visible || L.locked) return false;
   if (L.type === 'line' || L.type === 'arrow') {
-    return distToSeg(pt, { x: L.x1, y: L.y1 }, { x: L.x2, y: L.y2 }) <= Math.max(tol, L.strokeW * 1.4);
+    const pts = curvePolyline(L, 40);
+    let d = Infinity;
+    for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(pt, pts[i], pts[i + 1]));
+    return d <= Math.max(tol, L.strokeW * 1.4);
   }
   const c = layerCenter(L);
   const p = invRotPt(pt, c, L.rot);

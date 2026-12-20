@@ -1,7 +1,7 @@
 // Verification harness — loaded on demand from the console (not part of the app UI).
 // Runs real pointer gestures against the canvas and asserts geometry + pixels.
-import { state, newDoc, layerCenter, undo, redo } from './model.js';
-import { draw, docToScreen, renderToCanvas, scalePxPerMm, syncTextMetrics } from './render.js';
+import { state, newDoc, layerCenter, undo, redo, curvePointAt, hitLayer, layerBBox } from './model.js';
+import { draw, docToScreen, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry } from './render.js';
 import { fitPage, enterCrop, applyCrop, setTool } from './interact.js';
 import { buildSVG } from './export.js';
 
@@ -189,6 +189,55 @@ export async function run() {
   const grab = { x: L.x + 5, y: L.y + 5 };
   drag(S2D(grab.x, grab.y), S2D(grab.x - 39.5, grab.y));
   check('K1 snaps to page edge', near(L.x, 0, 0.35), { x: +L.x.toFixed(2) });
+
+  // ---------------------------------------------------------------- L. arrows & bends
+  setTool('arrow');
+  drag(S2D(20, 10), S2D(60, 10));
+  let A1 = state.doc.layers[state.doc.layers.length - 1];
+  check('L1 arrow defaults', A1.type === 'arrow' && A1.arrow === 'end' && A1.headStyle === 'triangle' && (A1.curve || 0) === 0,
+    { type: A1.type, arrow: A1.arrow, style: A1.headStyle, curve: A1.curve });
+  check('L2 straight arrow has a flat bbox', Math.abs(A1.h) < 0.02, { h: +A1.h.toFixed(3) });
+
+  setTool('arrowcurve');
+  drag(S2D(20, 40), S2D(70, 40));
+  const A2 = state.doc.layers[state.doc.layers.length - 1];
+  const chordMid = { x: (A2.x1 + A2.x2) / 2, y: (A2.y1 + A2.y2) / 2 };
+  const bendMid = curvePointAt(A2, 0.5);
+  check('L3 curved tool bows the arrow', Math.abs(A2.curve) > 1, { curve: A2.curve });
+  check('L4 curve midpoint sits curve/2 off the chord',
+    Math.abs(Math.hypot(bendMid.x - chordMid.x, bendMid.y - chordMid.y) - Math.abs(A2.curve) / 2) < 0.06,
+    { offset: +Math.hypot(bendMid.x - chordMid.x, bendMid.y - chordMid.y).toFixed(2), curve: A2.curve });
+  const bendBox = layerBBox(A2);
+  check('L5 bbox grows with the bend', bendBox.h > 1, { h: +bendBox.h.toFixed(2), curve: A2.curve });
+
+  state.sel = A2.id;
+  const bendBefore = A2.curve;
+  drag(S2D(bendMid.x, bendMid.y), S2D(bendMid.x, bendMid.y + 10));
+  check('L6 dragging the diamond re-bends', Math.abs(A2.curve - bendBefore) > 5,
+    { before: bendBefore, after: A2.curve });
+
+  const tri = headGeometry('triangle', { x: 0, y: 0 }, 0, 2);
+  const op = headGeometry('open', { x: 0, y: 0 }, 0, 2);
+  const te = headGeometry('tee', { x: 0, y: 0 }, 0, 2);
+  const do_ = headGeometry('dot', { x: 0, y: 0 }, 0, 2);
+  const st = headGeometry('stealth', { x: 0, y: 0 }, 0, 2);
+  check('L7 five head geometries', tri.kind === 'poly' && tri.pts.length === 3 &&
+    op.kind === 'polyline' && op.pts.length === 3 && te.kind === 'line' &&
+    do_.kind === 'circle' && st.kind === 'poly' && st.pts.length === 4,
+    { tri: tri.kind, open: op.kind, tee: te.kind, dot: do_.kind, stealth: st.kind });
+
+  const nowMid = curvePointAt(A2, 0.5);
+  check('L8 hit test follows the bend',
+    hitLayer(A2, nowMid, 0.4) && !hitLayer(A2, chordMid, 0.4),
+    { onCurve: hitLayer(A2, nowMid, 0.4), onChord: hitLayer(A2, chordMid, 0.4), curve: A2.curve });
+
+  A2.headStyle = 'open'; draw();
+  const svgOpen = buildSVG(300, false);
+  A2.headStyle = 'triangle'; draw();
+  const svgTri = buildSVG(300, false);
+  check('L9 svg: quadratic path + open head polyline', /Q /.test(svgOpen) && /<polyline /.test(svgOpen),
+    { q: (svgOpen.match(/Q /g) || []).length, polyline: (svgOpen.match(/<polyline /g) || []).length });
+  check('L10 svg: solid tip polygon', /<polygon /.test(svgTri), { polygons: (svgTri.match(/<polygon /g) || []).length });
 
   return { results, passed: results.filter(r => r.pass).length, total: results.length };
 }

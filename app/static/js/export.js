@@ -1,6 +1,6 @@
 // FIGURE EXPORT: raster PNG at a chosen dpi, or SVG with real vector overlays.
-import { state, layerCenter, layerSize, PT_TO_MM } from './model.js';
-import { renderToCanvas, renderLayerRaster, syncTextMetrics } from './render.js';
+import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl } from './model.js';
+import { renderToCanvas, renderLayerRaster, syncTextMetrics, headGeometry } from './render.js';
 import { getAsset } from './assets.js';
 import { saveBase64, blobToBase64, downloadBlob, downloadText } from './io.js';
 
@@ -81,12 +81,21 @@ function svgScaleBar(L) {
   return `<g${rotAttr(L, c.x, c.y)}>${g.join('')}</g>`;
 }
 
-function svgArrowHead(L, p, ang) {
-  const hs = Math.max(0.5, L.head || 2.2);
-  const a1 = ang - 0.38, a2 = ang + 0.38;
-  const p1 = { x: p.x - hs * Math.cos(a1), y: p.y - hs * Math.sin(a1) };
-  const p2 = { x: p.x - hs * Math.cos(a2), y: p.y - hs * Math.sin(a2) };
-  return `<polygon points="${fmt(p.x)},${fmt(p.y)} ${fmt(p1.x)},${fmt(p1.y)} ${fmt(p2.x)},${fmt(p2.y)}" fill="${L.stroke}"/>`;
+function svgHead(L, p, ang) {
+  const s = Math.max(0.4, L.head || 2.2);
+  const g = headGeometry(L.headStyle || 'triangle', p, ang, s);
+  const col = L.stroke;
+  const sw = fmt(L.strokeW);
+  if (g.kind === 'poly') {
+    return `<polygon points="${g.pts.map(q => `${fmt(q.x)},${fmt(q.y)}`).join(' ')}" fill="${col}"/>`;
+  }
+  if (g.kind === 'polyline') {
+    return `<polyline points="${g.pts.map(q => `${fmt(q.x)},${fmt(q.y)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  if (g.kind === 'line') {
+    return `<line x1="${fmt(g.pts[0].x)}" y1="${fmt(g.pts[0].y)}" x2="${fmt(g.pts[1].x)}" y2="${fmt(g.pts[1].y)}" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"/>`;
+  }
+  return `<circle cx="${fmt(g.center.x)}" cy="${fmt(g.center.y)}" r="${fmt(g.r)}" fill="${col}"/>`;
 }
 
 function layerToSVG(L, dpi) {
@@ -124,11 +133,15 @@ function layerToSVG(L, dpi) {
     }
     case 'line': case 'arrow': {
       const dash = L.dash > 0 ? ` stroke-dasharray="${fmt(L.dash)} ${fmt(L.dash * 0.8)}"` : '';
-      inner = `<line x1="${fmt(L.x1)}" y1="${fmt(L.y1)}" x2="${fmt(L.x2)}" y2="${fmt(L.y2)}" ` +
-        `stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}" stroke-linecap="round"${dash}/>`;
-      const ang = Math.atan2(L.y2 - L.y1, L.x2 - L.x1);
-      if (L.arrow === 'end' || L.arrow === 'both') inner += svgArrowHead(L, { x: L.x2, y: L.y2 }, ang);
-      if (L.arrow === 'both') inner += svgArrowHead(L, { x: L.x1, y: L.y1 }, ang + Math.PI);
+      const c = curveCtrl(L);
+      const d = L.curve
+        ? `M ${fmt(L.x1)} ${fmt(L.y1)} Q ${fmt(c.x)} ${fmt(c.y)} ${fmt(L.x2)} ${fmt(L.y2)}`
+        : `M ${fmt(L.x1)} ${fmt(L.y1)} L ${fmt(L.x2)} ${fmt(L.y2)}`;
+      inner = `<path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}" stroke-linecap="round"${dash}/>`;
+      const endAng = Math.atan2(L.y2 - c.y, L.x2 - c.x);
+      const startAng = Math.atan2(L.y1 - c.y, L.x1 - c.x);
+      if (L.arrow === 'end' || L.arrow === 'both') inner += svgHead(L, { x: L.x2, y: L.y2 }, endAng);
+      if (L.arrow === 'start' || L.arrow === 'both') inner += svgHead(L, { x: L.x1, y: L.y1 }, startAng);
       return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
     }
     case 'text': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgText(L)}</g>`;

@@ -183,7 +183,7 @@ function onDown(e) {
     enterCrop();
     return;
   }
-  if (['rect', 'ellipse', 'line', 'arrow', 'scalebar'].includes(state.tool)) {
+  if (['rect', 'ellipse', 'line', 'arrow', 'arrowcurve', 'scalebar'].includes(state.tool)) {
     beginGesture();               // snapshot BEFORE the layer exists
     const L = makeNew(state.tool, p);
     drag.mode = 'create'; drag.layerId = L.id; drag.startDoc = p;
@@ -263,6 +263,7 @@ function onUp(e) {
         if (b.h < 0.4) L.h = 6;
       }
       normalizeLine(L);
+      delete L._autoBend;
     }
     setTool('select');
   }
@@ -291,8 +292,12 @@ function onDblClick(e) {
 
 // ------------------------------------------------------------------ create
 function makeNew(type, p) {
-  const L = layerDefaults(type);
-  if (type === 'line' || type === 'arrow') {
+  const L = layerDefaults(type === 'arrowcurve' ? 'arrow' : type);
+  if (type === 'arrowcurve') {
+    L.headStyle = 'triangle';
+    L._autoBend = true;        // bows the arrow out while it is being dragged
+  }
+  if (L.type === 'line' || L.type === 'arrow') {
     L.x1 = p.x; L.y1 = p.y; L.x2 = p.x + 0.01; L.y2 = p.y;
     normalizeLine(L);
   } else if (type === 'scalebar') {
@@ -317,6 +322,10 @@ function updateCreate(L, a, b, shift) {
       by = a.y + Math.sin(snapped) * len;
     }
     L.x1 = a.x; L.y1 = a.y; L.x2 = bx; L.y2 = by;
+    if (L._autoBend) {
+      const len = Math.hypot(bx - a.x, by - a.y);
+      L.curve = Math.round(len * 0.24 * 10) / 10;
+    }
     normalizeLine(L);
     return;
   }
@@ -356,9 +365,20 @@ function applyDelta(L, start, dx, dy) {
 
 function resizeTo(L, start, handle, p, shift, c0) {
   if (L.type === 'line' || L.type === 'arrow') {
-    const pl = p;
-    if (handle === 'p1') { L.x1 = pl.x; L.y1 = pl.y; }
-    else { L.x2 = pl.x; L.y2 = pl.y; }
+    if (handle === 'pm') {
+      // bend: the curve's midpoint follows the pointer, so curve = 2 x perpendicular offset
+      const ax = start.x1, ay = start.y1, bx = start.x2, by = start.y2;
+      const mx = (ax + bx) / 2, my = (ay + by) / 2;
+      const dx = bx - ax, dy = by - ay;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const off = (p.x - mx) * nx + (p.y - my) * ny;
+      L.curve = Math.round(off * 2 * 10) / 10;
+      L._autoBend = false;
+      return;
+    }
+    if (handle === 'p1') { L.x1 = p.x; L.y1 = p.y; }
+    else { L.x2 = p.x; L.y2 = p.y; }
     normalizeLine(L);
     return;
   }

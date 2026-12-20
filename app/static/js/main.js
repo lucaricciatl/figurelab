@@ -240,7 +240,7 @@ function onKeyDown(e) {
   }
   if (mod) return;
   const k = e.key.toLowerCase();
-  const toolMap = { v: 'select', h: 'hand', r: 'rect', e: 'ellipse', l: 'line', a: 'arrow', t: 'text', p: 'label', s: 'scalebar' };
+  const toolMap = { v: 'select', h: 'hand', r: 'rect', e: 'ellipse', l: 'line', a: 'arrow', b: 'arrowcurve', t: 'text', p: 'label', s: 'scalebar' };
   if (toolMap[k]) { setTool(toolMap[k]); markTool(toolMap[k]); renderInspector(); return; }
   if (k === 'c') { enterCrop(); return; }
   if (k === '0') { fitPage(); updateZoomLabel(); return; }
