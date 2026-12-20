@@ -14,6 +14,7 @@ import io
 import json
 import os
 import platform
+import re
 import subprocess
 import urllib.parse
 import urllib.request
@@ -26,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(APP_DIR, "static")
-BUILD_TAG = "0.1.0"
+BUILD_TAG = "0.2.0"
 # When the app is hosted beyond loopback, FL_TOKEN gates "/" and "/api/*".
 # The token may be supplied once as ?token=... and is then kept in a cookie.
 TOKEN = os.environ.get("FL_TOKEN", "").strip()
@@ -90,6 +91,7 @@ async def health():
         "platform": platform.system(),
         "mac_dialogs": IS_MAC,
         "autosave": AUTOSAVE_PATH,
+        "library": LIBRARY_DIR,
         "auth": bool(TOKEN),
     }
 
@@ -296,6 +298,255 @@ async def get_autosave():
                     "mtime": os.path.getmtime(AUTOSAVE_PATH)}
     except Exception:
         return {"ok": False}
+
+
+# ---------------------------------------------------------------- project library
+# The gallery reads this folder. Everything is plain files on the host: one
+# <id>.figurelab per figure (self-contained JSON with embedded images), a
+# <id>.meta.json sidecar so listing never has to parse megabytes of assets, and
+# a PNG thumbnail for the card.
+LIBRARY_DIR = os.path.expanduser("~/Documents/FigureLab")
+LIBRARY_THUMBS = os.path.join(LIBRARY_DIR, "thumbs")
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def _ensure_library() -> None:
+    os.makedirs(LIBRARY_THUMBS, exist_ok=True)
+
+
+def _library_id() -> str:
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    tail = base64.b32encode(os.urandom(3)).decode("ascii").lower().rstrip("=")
+    return f"fig-{stamp}-{tail}"
+
+
+def _project_path(pid: str) -> str:
+    return os.path.join(LIBRARY_DIR, pid + ".figurelab")
+
+
+def _meta_path(pid: str) -> str:
+    return os.path.join(LIBRARY_DIR, pid + ".meta.json")
+
+
+def _thumb_path(pid: str) -> str:
+    return os.path.join(LIBRARY_THUMBS, pid + ".png")
+
+
+def _read_meta(pid: str) -> Optional[Dict[str, Any]]:
+    try:
+        with open(_meta_path(pid), "r", encoding="utf-8") as fh:
+            m = json.loads(fh.read())
+        return m if isinstance(m, dict) else None
+    except Exception:
+        return None
+
+
+def _write_meta(pid: str, meta: Dict[str, Any]) -> None:
+    _write_bytes(_meta_path(pid), json.dumps(meta).encode("utf-8"))
+
+
+def _decode_dataurl(payload: str) -> bytes:
+    if not payload:
+        return b""
+    if payload.strip().startswith("data:") and "," in payload:
+        payload = payload.split(",", 1)[1]
+    return base64.b64decode(payload)
+
+
+def _doc_summary(blob: Dict[str, Any]) -> Dict[str, Any]:
+    doc = (blob or {}).get("doc") or {}
+    layers = doc.get("layers") or []
+    return {
+        "widthMm": doc.get("widthMm") or 0,
+        "heightMm": doc.get("heightMm") or 0,
+        "layers": len(layers) if isinstance(layers, list) else 0,
+        "images": len([l for l in layers if isinstance(l, dict) and l.get("type") == "image"]),
+    }
+
+
+def _public_meta(meta: Dict[str, Any]) -> Dict[str, Any]:
+    pid = meta.get("id", "")
+    out = dict(meta)
+    out["hasThumb"] = os.path.isfile(_thumb_path(pid))
+    out["thumbUrl"] = f"/api/library/thumb?id={pid}" if out["hasThumb"] else None
+    out["v"] = int(meta.get("updatedAt", 0))
+    out.pop("path", None)
+    return out
+
+
+@app.get("/api/library")
+async def library_list():
+    """Every saved figure, newest edit first. Reads sidecars only."""
+    _ensure_library()
+    items: List[Dict[str, Any]] = []
+    try:
+        names = sorted(os.listdir(LIBRARY_DIR))
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=500)
+    for name in names:
+        if not name.endswith(".meta.json"):
+            continue
+        pid = name[: -len(".meta.json")]
+        if not ID_RE.match(pid) or not os.path.isfile(_project_path(pid)):
+            continue
+        meta = _read_meta(pid)
+        if not meta:
+            continue
+        meta["id"] = pid
+        try:
+            meta["bytes"] = os.path.getsize(_project_path(pid))
+        except OSError:
+            pass
+        items.append(_public_meta(meta))
+    items.sort(key=lambda m: float(m.get("updatedAt") or 0), reverse=True)
+    return {"ok": True, "projects": items, "count": len(items), "dir": LIBRARY_DIR}
+
+
+@app.get("/api/library/item")
+async def library_item(id: str):
+    """The full project blob (document + embedded assets)."""
+    if not ID_RE.match(id or ""):
+        return JSONResponse({"ok": False, "error": "bad id"}, status_code=400)
+    path = _project_path(id)
+    if not os.path.isfile(path):
+        return JSONResponse({"ok": False, "error": "not found"}, status_code=404)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            blob = json.loads(fh.read())
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status_code=400)
+    meta = _read_meta(id) or {"id": id, "title": id}
+    meta["id"] = id
+    return {"ok": True, "id": id, "blob": blob, "meta": _public_meta(meta)}
+
+
+@app.post("/api/library/save")
+async def library_save(body: Dict[str, Any]):
+    """Create or overwrite a figure. `id` empty/unknown -> a new entry."""
+    _ensure_library()
+    pid = str((body or {}).get("id") or "").strip()
+    if pid and not ID_RE.match(pid):
+        return JSONResponse({"ok": False, "error": "bad id"}, status_code=400)
+    created = False
+    if not pid or not os.path.isfile(_project_path(pid)):
+        pid = _library_id()
+        created = True
+    blob = body.get("doc") or {}
+    if not isinstance(blob, dict) or not isinstance(blob.get("doc"), dict):
+        return JSONResponse({"ok": False, "error": "expected a project blob"}, status_code=400)
+    title = str(body.get("title") or "").strip()[:140] or "Untitled figure"
+    thumb = _decode_dataurl(str(body.get("thumb") or ""))
+    now = time.time()
+    old = _read_meta(pid) or {}
+    summary = _doc_summary(blob)
+    meta = {
+        "id": pid,
+        "title": title,
+        "app": "FigureLab",
+        "createdAt": old.get("createdAt") or now,
+        "updatedAt": now,
+        "widthMm": summary["widthMm"],
+        "heightMm": summary["heightMm"],
+        "layers": summary["layers"],
+        "images": summary["images"],
+        "build": blob.get("build") or BUILD_TAG,
+    }
+    try:
+        _write_bytes(_project_path(pid), json.dumps(blob, separators=(",", ":")).encode("utf-8"))
+        if thumb.startswith(PNG_MAGIC):
+            _write_bytes(_thumb_path(pid), thumb)
+        meta["bytes"] = os.path.getsize(_project_path(pid))
+        _write_meta(pid, meta)
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status_code=400)
+    return {"ok": True, "id": pid, "created": created, "meta": _public_meta(meta)}
+
+
+@app.post("/api/library/rename")
+async def library_rename(body: Dict[str, Any]):
+    pid = str((body or {}).get("id") or "")
+    if not ID_RE.match(pid) or not os.path.isfile(_project_path(pid)):
+        return JSONResponse({"ok": False, "error": "not found"}, status_code=404)
+    title = str(body.get("title") or "").strip()[:140]
+    if not title:
+        return JSONResponse({"ok": False, "error": "empty title"}, status_code=400)
+    meta = _read_meta(pid) or {"id": pid, "createdAt": time.time()}
+    meta["id"] = pid
+    meta["title"] = title
+    meta["updatedAt"] = time.time()
+    _write_meta(pid, meta)
+    return {"ok": True, "id": pid, "meta": _public_meta(meta)}
+
+
+@app.post("/api/library/duplicate")
+async def library_duplicate(body: Dict[str, Any]):
+    pid = str((body or {}).get("id") or "")
+    if not ID_RE.match(pid) or not os.path.isfile(_project_path(pid)):
+        return JSONResponse({"ok": False, "error": "not found"}, status_code=404)
+    new_id = _library_id()
+    old = _read_meta(pid) or {"title": pid}
+    try:
+        with open(_project_path(pid), "rb") as fh:
+            data = fh.read()
+        _write_bytes(_project_path(new_id), data)
+        if os.path.isfile(_thumb_path(pid)):
+            with open(_thumb_path(pid), "rb") as fh:
+                _write_bytes(_thumb_path(new_id), fh.read())
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    now = time.time()
+    meta = dict(old)
+    meta.update({
+        "id": new_id,
+        "title": (str(old.get("title") or "Figure") + " copy")[:140],
+        "createdAt": now,
+        "updatedAt": now,
+        "bytes": len(data),
+    })
+    _write_meta(new_id, meta)
+    return {"ok": True, "id": new_id, "meta": _public_meta(meta)}
+
+
+@app.post("/api/library/delete")
+async def library_delete(body: Dict[str, Any]):
+    pid = str((body or {}).get("id") or "")
+    if not ID_RE.match(pid):
+        return JSONResponse({"ok": False, "error": "bad id"}, status_code=400)
+    removed = []
+    for path in (_project_path(pid), _meta_path(pid), _thumb_path(pid)):
+        try:
+            if os.path.isfile(path):
+                os.remove(path)
+                removed.append(os.path.basename(path))
+        except Exception as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    return {"ok": True, "id": pid, "removed": removed}
+
+
+@app.get("/api/library/thumb")
+async def library_thumb(id: str):
+    if not ID_RE.match(id or ""):
+        return JSONResponse({"ok": False, "error": "bad id"}, status_code=400)
+    path = _thumb_path(id)
+    if not os.path.isfile(path):
+        return JSONResponse({"ok": False, "error": "no thumbnail"}, status_code=404)
+    return FileResponse(path, media_type="image/png",
+                        headers={"Cache-Control": "no-store, max-age=0"})
+
+
+@app.post("/api/library/reveal")
+async def library_reveal(body: Dict[str, Any]):
+    """Show the figure (or the library folder) in Finder."""
+    _ensure_library()
+    pid = str((body or {}).get("id") or "")
+    target = _project_path(pid) if ID_RE.match(pid) and os.path.isfile(_project_path(pid)) else LIBRARY_DIR
+    if not IS_MAC:
+        return {"ok": True, "path": target, "revealed": False}
+    r = subprocess.run(["open", "-R", target], capture_output=True, text=True)
+    if r.returncode != 0:
+        r = subprocess.run(["open", LIBRARY_DIR], capture_output=True, text=True)
+    return {"ok": r.returncode == 0, "path": target, "revealed": r.returncode == 0}
 
 
 # ---------------------------------------------------------------- TIFF

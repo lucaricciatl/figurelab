@@ -457,5 +457,93 @@ export async function run() {
     standardPdfFamily('Georgia', 700, false) === 'Times-Bold',
     { helvetica: standardPdfFamily('Helvetica Neue', 400, false), montserrat: standardPdfFamily('Montserrat', 400, false) });
 
+  // ---------------------------------------------------------------- T. library + gallery
+  const lib = await import('/static/js/io.js');
+  const gal = await import('/static/js/gallery.js');
+  gal.gallery.filter = '';
+  // show the real home page: a browser defers <img> decode inside a display:none subtree
+  const prevView = document.body.dataset.view;
+  document.body.dataset.view = 'gallery';
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+  const stamp = Date.now().toString(36);
+  const probeTitle = 'probe ' + stamp;
+  const probeBlob = {
+    app: 'FigureLab', version: 1, build: state.build,
+    doc: { version: 1, widthMm: 90, heightMm: 60, background: '#ffffff',
+           layers: [{ id: 'p1', type: 'rect', x: 5, y: 5, w: 20, h: 10 }] },
+    assets: {},
+  };
+  const probeThumb = renderToCanvas(60, { transparent: false, background: '#ffffff' }).toDataURL('image/png');
+  const saveRes = await lib.librarySave({ title: probeTitle, doc: probeBlob, thumb: probeThumb });
+  check('T1 library save creates a figure with a thumbnail',
+    saveRes.ok && saveRes.created === true && saveRes.meta.hasThumb,
+    saveRes.meta ? { id: saveRes.id, bytes: saveRes.meta.bytes } : saveRes);
+
+  const listRes = await lib.libraryList();
+  const found = (listRes.projects || []).find(p => p.id === saveRes.id);
+  check('T2 the list carries page size, layers and a thumb URL',
+    !!found && found.widthMm === 90 && found.heightMm === 60 && found.layers === 1 && !!found.thumbUrl,
+    found ? { title: found.title, layers: found.layers, w: found.widthMm } : 'missing');
+
+  const thumbRes = await fetch(found.thumbUrl + '&v=' + found.v, { cache: 'no-store' });
+  const thumbBytes = new Uint8Array(await thumbRes.arrayBuffer());
+  check('T3 the thumbnail is served as a real PNG',
+    thumbRes.ok && thumbBytes[0] === 0x89 && thumbBytes[1] === 0x50,
+    { status: thumbRes.status, bytes: thumbBytes.length });
+
+  await gal.refresh();
+  const cards = [...document.querySelectorAll('#galGrid .gcard[data-id]')];
+  check('T4 gallery renders one card per saved figure', cards.length === listRes.count,
+    { cards: cards.length, count: listRes.count });
+  check('T5 the new-figure tile is always present', !!document.querySelector('#galNewTile'));
+
+  const card = document.querySelector(`#galGrid .gcard[data-id="${saveRes.id}"]`);
+  check('T6 the saved figure has a card with all five actions',
+    !!card && card.querySelectorAll('.gact').length === 5,
+    card ? [...card.querySelectorAll('.gact')].map(b => b.dataset.act) : 'missing');
+  const cardImg = card && card.querySelector('.gthumb img');
+  // the preview is fetched from the server; wait for the decode instead of sampling too early
+  await new Promise(res => {
+    if (!cardImg || (cardImg.complete && cardImg.naturalWidth > 0)) return res();
+    cardImg.addEventListener('load', res, { once: true });
+    cardImg.addEventListener('error', res, { once: true });
+    setTimeout(res, 3000);
+  });
+  check('T7 the card preview decodes to pixels',
+    !!cardImg && cardImg.complete && cardImg.naturalWidth > 100,
+    cardImg ? { w: cardImg.naturalWidth, h: cardImg.naturalHeight } : 'no img');
+
+  const ren = await lib.libraryRename(saveRes.id, probeTitle + ' renamed');
+  check('T8 rename lands in the library', ren.ok && /renamed$/.test(ren.meta.title), ren.meta && ren.meta.title);
+  const dup = await lib.libraryDuplicate(saveRes.id);
+  check('T9 duplicate is an independent copy', dup.ok && dup.id !== saveRes.id, dup.meta && dup.meta.title);
+  const item = await lib.libraryItem(saveRes.id);
+  check('T10 reopening returns the document', item.ok && item.blob.doc.layers.length === 1 && item.meta.widthMm === 90,
+    { layers: item.blob && item.blob.doc.layers.length });
+
+  // export must be client-side only: no write endpoint may be called
+  const realFetch = window.fetch;
+  const calls = [];
+  window.fetch = function (u) { calls.push(String(u)); return realFetch.apply(this, arguments); };
+  let dlRes;
+  try {
+    dlRes = await (await import('/static/js/export.js')).exportFigure({
+      format: 'svg', dpi: 150, filename: 'probe-' + stamp, mode: 'download',
+    });
+  } finally { window.fetch = realFetch; }
+  check('T11 export downloads in the client and never writes server-side',
+    dlRes.ok && dlRes.download === true && !calls.some(u => u.includes('/api/save-file')),
+    { calls });
+
+  await lib.libraryDelete(dup.id);
+  await lib.libraryDelete(saveRes.id);
+  const afterDelete = await lib.libraryList();
+  check('T12 delete removes the figure and its copy',
+    !(afterDelete.projects || []).some(p => p.id === saveRes.id || p.id === dup.id),
+    { remaining: (afterDelete.projects || []).length });
+  await gal.refresh();
+  document.body.dataset.view = prevView;
+
   return { results, passed: results.filter(r => r.pass).length, total: results.length };
 }

@@ -37,6 +37,33 @@ and drag & drop of local files. Remote users should upload through the browser f
 appears when native dialogs are unavailable — that path is used automatically off-macOS.
 There is no HTTPS on the LAN: the token is sent in clear text over the local network.
 
+## The gallery and the library
+
+The app opens on a gallery of your figures, not on a blank page. Each card shows a thumbnail of
+the actual page, the name, the page size, the layer count and when it was last edited; the tile
+at the top left makes a new figure. Cards carry Open / Rename / Duplicate / Finder / Delete, and
+the search box filters by name.
+
+Everything lives as plain files on this Mac, so you can copy, back up or sync the folder:
+
+```
+~/Documents/FigureLab/
+  fig-20261220-154544-ycnow.figurelab    one figure — JSON, images embedded, self-contained
+  fig-20261220-154544-ycnow.meta.json    name, timestamps, page size, layer count (listing reads these)
+  thumbs/fig-20261220-154544-ycnow.png   640 px preview used by the card
+```
+
+**Save** (⌘S) writes to the library and returns you to the same entry next time; the first save
+asks for a name. **Save as…** (⇧⌘S) always makes a new entry. Nothing pops a native dialog any
+more — a save is a plain write into that folder. Between saves the document is autosaved to
+`~/Library/Application Support/FigureLab/autosave.figurelab`, so closing the tab or a crash
+loses nothing: reopening the figure offers the restored draft ahead of the last manual save.
+
+**Export** downloads in the browser, into your Downloads folder. The server never writes export
+files; only PNG/PDF/SVG/TIFF bytes cross the wire (TIFF is encoded server-side, then handed back).
+"Import…" in the gallery brings any older `.figurelab` back into the library — drag & drop onto
+the gallery works too.
+
 ## What it does
 
 **Page** — millimetres, not pixels. Set 85 / 114 / 180 mm (single, 1.5, double column),
@@ -143,7 +170,9 @@ restored on the next launch.
 ## Layout of the code
 
 ```
-app/main.py                 FastAPI: static host, native dialogs, image + project IO, autosave
+app/main.py                 FastAPI: static host, native dialogs, image IO, autosave, project library
+app/static/js/gallery.js    the home page: cards, thumbnails, search, rename/duplicate/delete
+app/static/js/modal.js      modal shell + the name/confirm dialogs
 app/static/js/model.js      document model in mm, layer factories, hit tests, undo, autosave
 app/static/js/assets.js     image loading + the vignette compositing cache
 app/static/js/render.js     page, layers, rulers, snap guides, selection chrome, export render
@@ -178,8 +207,10 @@ SVG structure, snapping to page edges, arrow heads and bend handles, rich-text m
 (scripts + fractions), Greek macro ink, callouts, an imported icon's ink and vector output,
 PDF structure (header, page tree, MediaBox in points, vector text ops), both TIFF modes
 through the backend, multi-node arrows (insertion, corner rounding, per-node dragging, hit
-testing the new segment) and text boxes (padding arithmetic, painted fill, glyph outline
-colour, SVG `paint-order`).
+testing the new segment), text boxes (padding arithmetic, painted fill, glyph outline
+colour, SVG `paint-order`) and the library/gallery round trip — save, list, thumbnail served as
+a real PNG, card rendering with a decoded preview, rename, duplicate, reopen, delete, plus the
+assertion that an export in download mode calls no write endpoint. 75 assertions.
 
 ```
 ./tools/check-modules.sh     # after editing JS: every module must parse as ESM

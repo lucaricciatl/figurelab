@@ -1,7 +1,7 @@
-// Boot, toolbar wiring, keyboard, drag & drop.
+// Boot, routing (gallery <-> editor), toolbar wiring, keyboard, drag & drop.
 import {
-  state, newDoc, uid, on, emit, pushUndo, undo, redo, canUndo, canRedo,
-  removeLayer, duplicateLayer, select, selLayer, serializeDoc, findLayer, changed, toast,
+  state, newDoc, uid, on, emit, pushUndo, undo, redo, serializeDoc, selLayer,
+  removeLayer, duplicateLayer, select, changed, toast, flushAutosave,
 } from './model.js';
 import { registerAsset, assetFromFile, placementSize, thumbUrl } from './assets.js';
 import { draw, canvasState, scalePxPerMm, docToScreen, renderToCanvas } from './render.js';
@@ -14,14 +14,16 @@ import { renderInspector, renderLayers, wireLayerPanel, refreshLive } from './in
 import { buildSVG, exportFigure, exportDimensions } from './export.js';
 import { openSymbols, openIcons, wireSymbols, importSvgFromFile } from './symbols.js';
 import { loadFonts, wireFontPicker, fonts as fontLib } from './fonts.js';
+import { showModal, hideModal, modalOpen, askTitle, askConfirm } from './modal.js';
+import { gallery, wireGallery, showGallery, refresh as refreshGallery, setGalleryNav } from './gallery.js';
 import * as io from './io.js';
 
-const BUILD = '0.1.0';
+const BUILD = '0.2.0';
 const $ = s => document.querySelector(s);
 
 const ui = {
   fmt: 'png', dpi: 300, bg: 'white',
-  platform: 'unknown', macDialogs: false,
+  platform: 'unknown', macDialogs: false, saving: false,
 };
 
 // ------------------------------------------------------------------ boot
@@ -38,43 +40,117 @@ async function boot() {
   wireLayerPanel();
   wireModals();
   wireSymbols();
+  wireGallery();
   wireEvents();
+
+  setGalleryNav({
+    newProject: () => go('#/new'),
+    openProject: id => go('#/edit/' + id),
+  });
 
   const hp = await io.health();
   ui.platform = hp.platform || 'unknown';
   ui.macDialogs = !!hp.mac_dialogs;
-  $('#buildTag').textContent = `v${BUILD}` + (hp.build && hp.build !== BUILD ? ` · backend ${hp.build}` : '');
-
-  await restoreSession();
+  const tag = `v${BUILD}` + (hp.build && hp.build !== BUILD ? ` · server ${hp.build}` : '');
+  $('#buildTag').textContent = tag;
+  $('#galBuild').textContent = tag;
+  ui.library = hp.library || '';
 
   new ResizeObserver(() => { draw(); }).observe($('#stage'));
   window.addEventListener('resize', () => draw());
-  fitPage();
-  renderLayers();
-  renderInspector();
-  updateZoomLabel();
+  window.addEventListener('hashchange', () => { route(); });
+  document.addEventListener('keydown', onKeyDown, true);
+
+  await route();
 
   // expose for verification / console use
   window.__FL = {
     state, ui, draw, fitPage, setZoom, setTool, enterCrop, applyCrop, cancelCrop,
     renderToCanvas, buildSVG, exportFigure, serializeDoc, renderInspector, renderLayers,
-    placeImageAsset, openImagePaths, loadBlob, saveProject, scalePxPerMm, docToScreen,
-    registerAsset, select, findLayer, updateZoomLabel, fonts: fontLib,
+    placeImageAsset, openImagePaths, loadBlob, saveProject, saveAs, route, gallery,
+    refreshGallery, showGallery, makeThumb, scalePxPerMm, docToScreen, select,
+    registerAsset, updateZoomLabel, setSaveState, fonts: fontLib, io,
   };
   document.body.dataset.ready = '1';
 }
 
-async function restoreSession() {
-  const auto = await io.readAutosave();
-  if (auto && auto.ok && auto.doc && auto.doc.app === 'FigureLab' && auto.doc.doc) {
-    try {
-      await loadBlob(auto.doc, { silent: true });
-      state.doc.layers.forEach(L => { if (L.type === 'text' || L.type === 'label') R.syncTextMetrics(L); });
-      toast('Restored last session');
-      return;
-    } catch (err) { console.warn('autosave restore failed', err); }
+function go(hash) {
+  if (location.hash === hash) route();
+  else location.hash = hash;
+}
+
+// ------------------------------------------------------------------ routing
+async function route() {
+  const hash = location.hash || '#/';
+  const m = /^#\/edit\/([A-Za-z0-9_-]+)$/.exec(hash);
+  if (m || hash === '#/new') {
+    document.body.dataset.view = 'editor';
+    setEditorInert(false);
+    if (m) {
+      if (m[1] !== state.docId || !state.loadedId) await openLibraryProject(m[1]);
+    } else {
+      startBlank();
+    }
+    $('#docTitle').value = state.title;
+    setSaveState(state.dirty ? 'unsaved' : 'saved');
+    fitPage(); updateZoomLabel();
+    renderLayers(); renderInspector(); draw();
+    return;
   }
+  document.body.dataset.view = 'gallery';
+  setEditorInert(true);
+  await showGallery();
+}
+
+// the editor stays mounted under the gallery overlay; keep it out of the tab order
+function setEditorInert(on) {
+  for (const el of [document.getElementById('topbar'), document.querySelector('main'), document.getElementById('statusbar')]) {
+    if (el) el.inert = !!on;
+  }
+}
+
+async function startBlank() {
   state.doc = newDoc();
+  state.docId = null;
+  state.path = null;
+  state.title = 'Untitled figure';
+  state.dirty = true;
+  state.sel = null;
+  state.cropEdit = null;
+  state.guides = [];
+  state.loadedId = null;
+  $('#pageW').value = state.doc.widthMm;
+  $('#pageH').value = state.doc.heightMm;
+  renderLayers(); renderInspector(); draw();
+}
+
+async function openLibraryProject(id) {
+  const res = await io.libraryItem(id);
+  if (!res.ok) {
+    toast('Could not open the figure: ' + (res.error || 'unknown'));
+    await startBlank();
+    return;
+  }
+  await loadBlob(res.blob, { silent: true });
+  state.docId = id;
+  state.loadedId = id;
+  state.title = res.meta.title || 'Untitled figure';
+  state.savedAt = res.meta.updatedAt || 0;
+  state.dirty = false;
+  $('#docTitle').value = state.title;
+
+  // an autosaved draft from a crashed/closed session beats the saved file
+  const auto = await io.readAutosave();
+  const a = auto && auto.ok && auto.doc && auto.doc.app === 'FigureLab' ? auto.doc : null;
+  if (a && a.docId === id && (a.savedAt || 0) > (state.savedAt || 0) + 1) {
+    await loadBlob(a, { silent: true });
+    state.docId = id;
+    state.loadedId = id;
+    state.title = a.title || state.title;
+    state.dirty = true;
+    $('#docTitle').value = state.title;
+    toast('Restored unsaved changes from the last session');
+  }
 }
 
 async function loadBlob(blob, opts = {}) {
@@ -92,22 +168,27 @@ async function loadBlob(blob, opts = {}) {
   state.guides = [];
   $('#pageW').value = state.doc.widthMm;
   $('#pageH').value = state.doc.heightMm;
-  if (!opts.silent) { fitPage(); }
+  state.doc.layers.forEach(L => { if (L.type === 'text' || L.type === 'label') { try { R.syncTextMetrics(L); } catch (_) {} } });
   renderLayers(); renderInspector(); draw();
   updateZoomLabel();
   if (!opts.silent) toast(blob.path ? 'Project opened' : 'Project loaded');
 }
 
+// ------------------------------------------------------------------ save state
+function setSaveState(kind) {
+  const el = $('#saveState');
+  if (!el) return;
+  el.classList.toggle('dirty', kind === 'unsaved' || kind === 'saving');
+  el.textContent = kind === 'saving' ? 'saving…' : kind === 'unsaved' ? '● unsaved' : 'saved';
+}
+
 // ------------------------------------------------------------------ toolbar
 function wireTopbar() {
+  $('#btnBackGallery').addEventListener('click', backToGallery);
   $('#btnOpenImages').addEventListener('click', openImagesDialog);
   $('#btnAddImage').addEventListener('click', openImagesDialog);
-  $('#btnOpenProject').addEventListener('click', async () => {
-    const j = await io.openProjectDialog();
-    if (j.ok && j.doc) { await loadBlob(j.doc); state.path = j.path || null; }
-    else if (j.error) toast('Open failed: ' + j.error);
-  });
-  $('#btnSaveProject').addEventListener('click', saveProject);
+  $('#btnSaveProject').addEventListener('click', () => saveProject());
+  $('#btnSaveAs').addEventListener('click', () => saveAs());
   $('#btnUndo').addEventListener('click', () => { undo(); afterHistory(); });
   $('#btnRedo').addEventListener('click', () => { redo(); afterHistory(); });
   $('#btnZoomIn').addEventListener('click', () => { zoomBy(1.25); updateZoomLabel(); });
@@ -117,6 +198,28 @@ function wireTopbar() {
   $('#btnHelp').addEventListener('click', () => showModal('helpModal'));
   $('#btnSymbols').addEventListener('click', openSymbols);
   $('#btnIcons').addEventListener('click', openIcons);
+
+  const title = $('#docTitle');
+  const commitTitle = async () => {
+    const next = title.value.trim();
+    if (!next) { title.value = state.title; return; }
+    if (next === state.title) return;
+    state.title = next;
+    if (state.docId) {
+      const res = await io.libraryRename(state.docId, next);
+      if (res.ok) { state.savedAt = res.meta.updatedAt; toast('Renamed to “' + next + '”'); }
+      else toast('Rename failed: ' + (res.error || 'unknown'));
+    } else {
+      changed();
+      toast('Name set — it is used when you save');
+    }
+  };
+  title.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); title.blur(); }
+    if (e.key === 'Escape') { title.value = state.title; title.blur(); }
+    e.stopPropagation();
+  });
+  title.addEventListener('blur', commitTitle);
 
   $('#pageW').addEventListener('change', e => {
     state.doc.widthMm = clamp(parseFloat(e.target.value) || 180, 10, 500);
@@ -167,15 +270,14 @@ function wireEvents() {
     el.textContent = p ? `x ${p.x.toFixed(2)} · y ${p.y.toFixed(2)} mm` : '—';
   });
   on('toast', m => { const e = $('#statMsg'); if (e) e.textContent = m || ''; });
-  on('change', () => updateSelStatus());
+  on('change', () => { updateSelStatus(); if (state.dirty) setSaveState('unsaved'); });
   on('selection', () => updateSelStatus());
   on('doc', () => { renderLayers(); renderInspector(); updateSelStatus(); });
   on('page', () => { $('#pageW').value = state.doc.widthMm; $('#pageH').value = state.doc.heightMm; });
 
-  window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', e => { if (e.code === 'Space') { setSpace(false); e.preventDefault(); } });
 
-  // drag & drop images and projects
+  // drag & drop images and projects onto the canvas
   const stage = $('#stage');
   ['dragenter', 'dragover'].forEach(ev => stage.addEventListener(ev, e => {
     if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) {
@@ -202,7 +304,15 @@ function wireEvents() {
     const proj = files.find(f => /\.figurelab$/i.test(f.name));
     if (proj) {
       const text = await proj.text();
-      try { await loadBlob(JSON.parse(text)); } catch (err) { toast('Bad project file'); }
+      try {
+        const blob = JSON.parse(text);
+        await loadBlob(blob);
+        state.docId = blob.docId || null;
+        state.title = blob.title || proj.name.replace(/\.figurelab$/i, '');
+        $('#docTitle').value = state.title;
+        history.replaceState(null, '', state.docId ? '#/edit/' + state.docId : '#/new');
+        toast('Project opened — Save writes it back to the library');
+      } catch (err) { toast('Bad project file'); }
       return;
     }
     const rect = canvasState.cv.getBoundingClientRect();
@@ -233,21 +343,41 @@ function wireEvents() {
   });
 }
 
+// ------------------------------------------------------------------ keys
 function onKeyDown(e) {
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+  const mod = e.metaKey || e.ctrlKey;
+  const inGallery = document.body.dataset.view === 'gallery';
+
+  if (e.key === 'Escape' && modalOpen()) { e.preventDefault(); hideModal(); return; }
+
+  if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); go('#/new'); return; }
+  if (mod && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    if (inGallery) return;
+    if (e.shiftKey) saveAs(); else saveProject();
+    return;
+  }
+  if (mod && e.key === 'ArrowUp') { e.preventDefault(); backToGallery(); return; }
+
+  if (inGallery) {
+    if (typing) return;
+    if (e.key === '/') { e.preventDefault(); $('#galSearch').focus(); return; }
+    if (e.key === 'Escape') { $('#galSearch').value = ''; gallery.filter = ''; refreshGallery(); return; }
+    return;
+  }
+
   if (e.code === 'Space' && !typing) { setSpace(true); e.preventDefault(); }
   if (typing) {
     if (e.key === 'Escape') e.target.blur();
     return;
   }
-  const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     if (e.shiftKey) redo(); else undo();
     afterHistory(); return;
   }
-  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(); return; }
   if (mod && e.key.toLowerCase() === 'd') {
     e.preventDefault();
     if (state.sel) { duplicateLayer(state.sel); renderLayers(); renderInspector(); draw(); }
@@ -344,27 +474,77 @@ $('#filePicker')?.addEventListener('change', async e => {
   renderLayers(); renderInspector(); draw();
 });
 
-async function saveProject() {
-  const blob = serializeDoc();
-  const res = await io.saveProjectBlob(blob, 'figure.figurelab', state.path || undefined);
-  if (res.ok) { state.path = res.path; toast('Saved ' + res.path.split('/').pop()); }
-  else if (res.canceled) toast('Save canceled');
-  else toast('Save failed: ' + (res.error || 'unknown'));
+// ------------------------------------------------------------------ saving
+async function makeThumb() {
+  const d = state.doc;
+  const dpi = Math.max(24, Math.min(300, 640 / Math.max(0.4, d.widthMm / 25.4)));
+  const cv = renderToCanvas(dpi, { transparent: false, background: '#ffffff' });
+  return cv.toDataURL('image/png');
+}
+
+async function saveProject(opts = {}) {
+  if (ui.saving) return { ok: false, error: 'saving' };
+  const asNew = !!opts.asNew;
+  let id = asNew ? null : state.docId;
+
+  if (!id) {
+    const suggested = asNew ? `${state.title || 'Untitled figure'} copy` : (state.title || 'Untitled figure');
+    const name = await askTitle({
+      title: asNew ? 'Save as a new figure' : 'Save figure',
+      value: suggested === 'Untitled figure' ? defaultTitle() : suggested,
+      ok: 'Save',
+      note: 'Saved to <code>~/Documents/FigureLab</code> — it appears in the gallery straight away.',
+    });
+    if (!name) { toast('Save canceled'); return { ok: false, canceled: true }; }
+    state.title = name;
+  }
+
+  ui.saving = true;
+  setSaveState('saving');
+  try {
+    const thumb = await makeThumb();
+    const res = await io.librarySave({ id, title: state.title, doc: serializeDoc(), thumb });
+    if (!res.ok) {
+      toast('Save failed: ' + (res.error || 'unknown'));
+      setSaveState('unsaved');
+      return res;
+    }
+    state.docId = res.id;
+    state.loadedId = res.id;
+    state.title = res.meta.title;
+    state.savedAt = res.meta.updatedAt;
+    state.dirty = false;
+    $('#docTitle').value = state.title;
+    history.replaceState(null, '', '#/edit/' + res.id);
+    setSaveState('saved');
+    toast(res.created ? `Saved “${state.title}”` : 'Saved');
+    flushAutosave();
+    return res;
+  } catch (err) {
+    toast('Save failed: ' + err.message);
+    setSaveState('unsaved');
+    return { ok: false, error: String(err) };
+  } finally {
+    ui.saving = false;
+  }
+}
+
+function saveAs() { return saveProject({ asNew: true }); }
+
+function defaultTitle() {
+  const d = new Date();
+  const mon = d.toLocaleString(undefined, { month: 'short' });
+  return `Figure ${d.getDate()} ${mon} ${String(d.getFullYear()).slice(2)}`;
+}
+
+async function backToGallery() {
+  await flushAutosave();
+  if (location.hash === '#/' || location.hash === '') route();
+  else location.hash = '#/';
 }
 
 // ------------------------------------------------------------------ modals
-function showModal(id) {
-  $('#modalBack').classList.remove('hidden');
-  document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
-  $('#' + id).classList.remove('hidden');
-  if (id === 'exportModal') updateExportNote();
-}
-function hideModal() {
-  $('#modalBack').classList.add('hidden');
-}
-
 function wireModals() {
-  $('#modalBack').addEventListener('click', e => { if (e.target.id === 'modalBack') hideModal(); });
   $('#btnHelpClose').addEventListener('click', hideModal);
   $('#btnExportCancel').addEventListener('click', hideModal);
 
@@ -386,14 +566,18 @@ function wireModals() {
     ui.bg = b.dataset.bg;
     [...$('#bgSeg').children].forEach(x => x.classList.toggle('on', x === b));
   });
-  $('#btnExportSave').addEventListener('click', () => runExport('save'));
-  $('#btnExportDownload').addEventListener('click', () => runExport('download'));
+  $('#btnExportDownload').addEventListener('click', () => runExport());
 }
 
 function openExportModal() {
-  $('#exportName').value = 'figure.' + ({ svg: 'svg', pdf: 'pdf', tiff8: 'tif', tiff16: 'tif' }[ui.fmt] || 'png');
+  $('#exportName').value = 'figure.' + ext(ui.fmt);
   $('#dpiRow').style.display = (ui.fmt === 'svg' || ui.fmt === 'pdf') ? 'none' : 'flex';
+  updateExportNote();
   showModal('exportModal');
+}
+
+function ext(fmt) {
+  return { svg: 'svg', pdf: 'pdf', tiff8: 'tif', tiff16: 'tif' }[fmt] || 'png';
 }
 
 function updateExportNote() {
@@ -405,21 +589,21 @@ function updateExportNote() {
       ? ' · single page, real vector text (Latin + Greek); a layer whose glyphs fall outside the standard fonts is embedded as an image'
       : ui.fmt === 'tiff16' ? ' · 16-bit container, greyscale (the canvas itself is 8-bit)' : '';
   note.textContent = `${exportDimensions(ui.dpi, ui.fmt)} · ${state.doc.layers.length} layers${extra}`;
-  $('#exportName').value = 'figure.' + ({ svg: 'svg', pdf: 'pdf', tiff8: 'tif', tiff16: 'tif' }[ui.fmt] || 'png');
+  $('#exportName').value = 'figure.' + ext(ui.fmt);
 }
 
-async function runExport(mode) {
+async function runExport() {
   const name = $('#exportName').value.trim() || 'figure';
-  const btn = mode === 'save' ? $('#btnExportSave') : $('#btnExportDownload');
+  const btn = $('#btnExportDownload');
   const old = btn.textContent;
   btn.textContent = 'Exporting…'; btn.disabled = true;
   try {
     const res = await exportFigure({
-      format: ui.fmt, dpi: ui.dpi, transparent: ui.bg === 'transparent', filename: name, mode,
+      format: ui.fmt, dpi: ui.dpi, transparent: ui.bg === 'transparent', filename: name, mode: 'download',
     });
     if (res.ok) {
       hideModal();
-      toast(mode === 'save' ? 'Saved ' + (res.path ? res.path.split('/').pop() : name) : 'Downloaded ' + name);
+      toast('Downloaded ' + (res.name || name));
     } else if (res.canceled) {
       toast('Export canceled');
     } else {

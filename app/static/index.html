@@ -4,20 +4,59 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>FigureLab — scientific figure editor</title>
-<link rel="stylesheet" href="/static/css/app.css?v=0.1.0" />
+<link rel="stylesheet" href="/static/css/app.css?v=0.2.0" />
 </head>
-<body>
+<body data-view="gallery">
+
+<!-- ============================================================ gallery -->
+<section id="galleryView">
+  <header id="galHead">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 21V9"/><circle cx="15" cy="15" r="2.4"/></svg>
+      <span class="wordmark">FigureLab</span>
+      <span id="galBuild" class="tag">v—</span>
+    </div>
+    <div class="galTools">
+      <input id="galSearch" class="text galSearch" placeholder="Search figures…" autocomplete="off" spellcheck="false" />
+      <select id="galSort" class="sel" title="Order">
+        <option value="updated">Recently edited</option>
+        <option value="created">Newest first</option>
+        <option value="title">Name (A–Z)</option>
+      </select>
+      <button id="btnGalRefresh" class="btn icon ghost" title="Reload the library">⟳</button>
+      <button id="btnGalReveal" class="btn ghost" title="Show the library folder in Finder">Folder</button>
+      <button id="btnGalImport" class="btn ghost" title="Import a .figurelab file">Import…</button>
+      <button id="btnGalNew" class="btn accent" title="New figure (⌘N)">+ New figure</button>
+    </div>
+  </header>
+  <div id="galBody">
+    <div id="galEmpty" class="galempty hidden"></div>
+    <div id="galGrid" class="galgrid"></div>
+  </div>
+  <footer id="galFoot">
+    <span id="galCount">—</span>
+    <span class="spacer"></span>
+    <span id="galDir" class="dim"></span>
+  </footer>
+</section>
+
+<!-- ============================================================ editor -->
 <header id="topbar">
   <div class="brand">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 21V9"/><circle cx="15" cy="15" r="2.4"/></svg>
-    <span>FigureLab</span>
+    <button id="btnBackGallery" class="btn icon ghost" title="Back to the gallery (⌘↑)">←</button>
+    <svg class="mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 21V9"/><circle cx="15" cy="15" r="2.4"/></svg>
+    <input id="docTitle" class="titleinput" value="Untitled figure" autocomplete="off" spellcheck="false" title="Figure name — press Enter to rename" />
+    <span id="saveState" class="savestate">unsaved</span>
     <span id="buildTag" class="tag">v—</span>
   </div>
 
+  <div class="group tight">
+    <button id="btnSaveProject" class="btn" title="Save to the library (⌘S)">Save</button>
+    <button id="btnSaveAs" class="btn ghost" title="Save as a new figure (⇧⌘S)">Save as…</button>
+  </div>
+
   <div class="group">
-    <button id="btnOpenImages" class="btn">Open images…</button>
-    <button id="btnOpenProject" class="btn ghost" title="Open .figurelab project">Open project</button>
-    <button id="btnSaveProject" class="btn ghost" title="Save project (⌘S)">Save</button>
+    <button id="btnOpenImages" class="btn ghost">Add images…</button>
   </div>
 
   <div class="group">
@@ -80,7 +119,7 @@
     <canvas id="cv"></canvas>
     <div id="emptyState">
       <div class="esTitle">Drop images here</div>
-      <div class="esSub">or <b>Open images…</b> — PNG, TIFF, JPEG, 16-bit rasters</div>
+      <div class="esSub">or <b>Add images…</b> — PNG, TIFF, JPEG, 16-bit rasters</div>
     </div>
     <div id="dropOverlay"><span>Drop to place</span></div>
   </div>
@@ -149,10 +188,29 @@
     </div>
     <div class="mrow"><label>File name</label><input id="exportName" class="text" value="figure.png" /></div>
     <div class="mnote" id="exportNote">—</div>
+    <div class="mnote dim">The file downloads to your browser's Downloads folder. The figure itself is already saved in the library.</div>
     <div class="mfoot">
       <button id="btnExportCancel" class="btn ghost">Cancel</button>
-      <button id="btnExportDownload" class="btn ghost">Download</button>
-      <button id="btnExportSave" class="btn accent">Save to disk…</button>
+      <button id="btnExportDownload" class="btn accent">Download</button>
+    </div>
+  </div>
+
+  <div id="nameModal" class="modal hidden">
+    <h2 id="nameTitle">Save figure</h2>
+    <div class="mrow"><label>Name</label><input id="nameInput" class="text" autocomplete="off" /></div>
+    <div class="mnote" id="nameNote"></div>
+    <div class="mfoot">
+      <button id="btnNameCancel" class="btn ghost">Cancel</button>
+      <button id="btnNameOk" class="btn accent">Save</button>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal hidden">
+    <h2 id="cfTitle">Are you sure?</h2>
+    <p id="cfText" class="mnote cftext"></p>
+    <div class="mfoot">
+      <button id="btnCfCancel" class="btn ghost">Cancel</button>
+      <button id="btnCfOk" class="btn accent dangerBtn">Delete</button>
     </div>
   </div>
 
@@ -188,20 +246,24 @@
   <div id="helpModal" class="modal hidden">
     <h2>Shortcuts</h2>
     <div class="keys">
+      <div><kbd>⌘ N</kbd><span>new figure</span></div>
+      <div><kbd>⌘ S</kbd><span>save to the library</span></div>
+      <div><kbd>⇧ ⌘ S</kbd><span>save as a new figure</span></div>
+      <div><kbd>⌘ ↑</kbd><span>back to the gallery</span></div>
       <div><kbd>V</kbd><span>select / move</span></div>
       <div><kbd>H</kbd><span>pan (or hold Space)</span></div>
       <div><kbd>R</kbd><span>rectangle</span></div>
       <div><kbd>E</kbd><span>ellipse</span></div>
       <div><kbd>L</kbd><span>line</span></div>
       <div><kbd>A</kbd><span>arrow</span></div>
+      <div><kbd>B</kbd><span>curved arrow</span></div>
       <div><kbd>T</kbd><span>text</span></div>
       <div><kbd>P</kbd><span>panel label</span></div>
       <div><kbd>S</kbd><span>scale bar</span></div>
       <div><kbd>C</kbd><span>crop selected image</span></div>
       <div><kbd>⌘ Z</kbd><span>undo</span></div>
       <div><kbd>⇧ ⌘ Z</kbd><span>redo</span></div>
-      <div><kbd>⌘ D</kbd><span>duplicate</span></div>
-      <div><kbd>⌘ S</kbd><span>save project</span></div>
+      <div><kbd>⌘ D</kbd><span>duplicate layer</span></div>
       <div><kbd>⌫</kbd><span>delete layer</span></div>
       <div><kbd>⌘/Ctrl wheel</kbd><span>zoom at cursor</span></div>
       <div><kbd>0</kbd><span>fit page</span></div>
@@ -215,6 +277,7 @@
 
 <input id="filePicker" type="file" accept="image/*" multiple hidden />
 <input id="iconFilePicker" type="file" accept=".svg,image/svg+xml" multiple hidden />
-<script type="module" src="/static/js/main.js?v=0.1.0"></script>
+<input id="projectFilePicker" type="file" accept=".figurelab,application/json" hidden />
+<script type="module" src="/static/js/main.js?v=0.2.0"></script>
 </body>
 </html>

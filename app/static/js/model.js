@@ -40,6 +40,10 @@ export const state = {
   msg: '',
   build: '—',
   path: null,               // current project path
+  docId: null,              // library id (null until the figure is saved)
+  title: 'Untitled figure',
+  dirty: false,
+  savedAt: 0,
   saveTimer: null,
   listening: new Set(),
 };
@@ -461,16 +465,24 @@ export function toast(msg, ms = 2200) {
 }
 
 // autosave to disk (backend keeps it out of localStorage's 5 MB)
+export async function autosaveNow() {
+  try {
+    const r = await fetch('/api/autosave', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ doc: serializeDoc() }),
+    });
+    return await r.json();
+  } catch (_) { return { ok: false }; }  // offline is fine, the session stays in memory
+}
+
 export function scheduleAutosave() {
   clearTimeout(state.saveTimer);
-  state.saveTimer = setTimeout(async () => {
-    try {
-      await fetch('/api/autosave', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ doc: serializeDoc() }),
-      });
-    } catch (_) { /* offline is fine, the session stays in memory */ }
-  }, 900);
+  state.saveTimer = setTimeout(() => { autosaveNow(); }, 900);
+}
+
+export async function flushAutosave() {
+  clearTimeout(state.saveTimer);
+  return autosaveNow();
 }
 
 // Serialise with the assets actually used, so the file is self-contained.
@@ -482,5 +494,8 @@ export function serializeDoc() {
       assets[L.assetId] = { dataUrl: a.dataUrl, width: a.width, height: a.height, name: a.name, path: a.path, dpi: a.dpi };
     }
   }
-  return { app: 'FigureLab', version: 1, build: state.build, doc: state.doc, assets, path: state.path };
+  return {
+    app: 'FigureLab', version: 1, build: state.build, doc: state.doc, assets,
+    path: state.path, docId: state.docId, title: state.title, savedAt: Date.now() / 1000,
+  };
 }

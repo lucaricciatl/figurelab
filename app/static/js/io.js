@@ -63,6 +63,37 @@ export async function readAutosave() {
   try { return await (await fetch('/api/autosave')).json(); } catch (_) { return { ok: false }; }
 }
 
+// ---------------------------------------------------------------- library
+export async function libraryList() {
+  try { return await (await fetch('/api/library')).json(); } catch (e) { return { ok: false, error: String(e) }; }
+}
+
+export async function libraryItem(id) {
+  try {
+    return await (await fetch(`/api/library/item?id=${encodeURIComponent(id)}`)).json();
+  } catch (e) { return { ok: false, error: String(e) }; }
+}
+
+export async function librarySave({ id, title, doc, thumb }) {
+  return post('/api/library/save', { id: id || null, title, doc, thumb: thumb || null });
+}
+
+export async function libraryRename(id, title) {
+  return post('/api/library/rename', { id, title });
+}
+
+export async function libraryDuplicate(id) {
+  return post('/api/library/duplicate', { id });
+}
+
+export async function libraryDelete(id) {
+  return post('/api/library/delete', { id });
+}
+
+export async function libraryReveal(id) {
+  return post('/api/library/reveal', id ? { id } : {});
+}
+
 export function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const fr = new FileReader();
