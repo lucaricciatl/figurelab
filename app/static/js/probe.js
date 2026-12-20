@@ -1,6 +1,9 @@
 // Verification harness — loaded on demand from the console (not part of the app UI).
 // Runs real pointer gestures against the canvas and asserts geometry + pixels.
-import { state, newDoc, layerCenter, undo, redo, curvePointAt, hitLayer, layerBBox } from './model.js';
+import {
+  state, newDoc, layerCenter, undo, redo, curvePointAt, hitLayer, layerBBox,
+  arrowPoints, arrowPolyline, insertArrowPoint, setArrowPoints,
+} from './model.js';
 import { draw, docToScreen, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry } from './render.js';
 import { fitPage, enterCrop, applyCrop, setTool } from './interact.js';
 import { buildSVG } from './export.js';
@@ -326,6 +329,91 @@ export async function run() {
   check('P2 tiff 16-bit greyscale container', t16.ok && /I;16/.test(t16.mode || ''), { mode: t16.mode, bytes: t16.bytes });
   if (t8.ok) sessionStorage.setItem('fl_tiff8', t8.base64.slice(0, 400000));
   if (t16.ok) sessionStorage.setItem('fl_tiff16', t16.base64.slice(0, 400000));
+
+  // ---------------------------------------------------------------- Q. multi-node arrows
+  state.doc.layers = [];
+  setTool('arrow');
+  drag(S2D(10, 20), S2D(50, 20));
+  const AN = state.doc.layers[state.doc.layers.length - 1];
+  const len2 = layerBBox(AN).w;
+  insertArrowPoint(AN, { x: 30, y: 20 });
+  setArrowPoints(AN, arrowPoints(AN).map((p, i) => (i === 1 ? { x: 30, y: 40 } : p)));
+  const box3 = layerBBox(AN);
+  check('Q1 inserting a node turns the arrow into a bent polyline',
+    arrowPoints(AN).length === 3 && box3.h > 15 && Math.abs(box3.w - len2) < 0.5,
+    { nodes: arrowPoints(AN).length, w: +box3.w.toFixed(1), h: +box3.h.toFixed(1) });
+
+  // the rounded path must leave the sharp polyline near the corner, and only there
+  const sharpPts = arrowPolyline(AN);
+  AN.curve = 6; draw();
+  const roundPts = arrowPolyline(AN);
+  const distToSharp = (q) => {
+    let best = Infinity;
+    for (let i = 0; i < sharpPts.length - 1; i++) {
+      const a = sharpPts[i], b = sharpPts[i + 1];
+      const vx = b.x - a.x, vy = b.y - a.y;
+      const L2 = vx * vx + vy * vy || 1;
+      let t = ((q.x - a.x) * vx + (q.y - a.y) * vy) / L2;
+      t = Math.max(0, Math.min(1, t));
+      best = Math.min(best, Math.hypot(q.x - (a.x + t * vx), q.y - (a.y + t * vy)));
+    }
+    return best;
+  };
+  let maxDev = 0;
+  for (const q of roundPts) maxDev = Math.max(maxDev, distToSharp(q));
+  check('Q2 corner radius rounds the polyline', maxDev > 0.4, { maxDeviationMm: +maxDev.toFixed(2) });
+  AN.curve = 0; draw();
+
+  // drag the middle node with a real gesture
+  state.sel = AN.id; draw();
+  const nodesBefore = arrowPoints(AN).map(p => ({ ...p }));
+  drag(S2D(nodesBefore[1].x, nodesBefore[1].y), S2D(nodesBefore[1].x + 8, nodesBefore[1].y - 6));
+  const nodesAfter = arrowPoints(AN);
+  check('Q3 dragging a node handle moves only that node',
+    Math.abs(nodesAfter[1].x - (nodesBefore[1].x + 8)) < 0.6 &&
+    Math.abs(nodesAfter[1].y - (nodesBefore[1].y - 6)) < 0.6 &&
+    Math.abs(nodesAfter[0].x - nodesBefore[0].x) < 0.01 &&
+    Math.abs(nodesAfter[2].x - nodesBefore[2].x) < 0.01,
+    { before: nodesBefore.map(p => [+p.x.toFixed(1), +p.y.toFixed(1)]),
+      after: nodesAfter.map(p => [+p.x.toFixed(1), +p.y.toFixed(1)]) });
+
+  const midSeg = { x: (nodesAfter[1].x + nodesAfter[2].x) / 2, y: (nodesAfter[1].y + nodesAfter[2].y) / 2 };
+  check('Q4 hit test follows the new segment', hitLayer(AN, midSeg, 0.4) &&
+    !hitLayer(AN, { x: midSeg.x, y: nodesBefore[1].y + 12 }, 0.4), { onSeg: hitLayer(AN, midSeg, 0.4) });
+
+  // ---------------------------------------------------------------- R. text box + outline
+  state.doc.layers = [];
+  const T0 = (await import('/static/js/model.js')).layerDefaults('text', { text: 'Hg', x: 20, y: 20, sizePt: 24 });
+  syncTextMetrics(T0);
+  const wPlain = T0.w, hPlain = T0.h;
+  state.doc.layers.push(T0);
+  T0.boxOn = true; T0.boxPad = 2; T0.boxFill = '#ffe680'; T0.boxShape = 'round';
+  syncTextMetrics(T0);
+  check('R1 box padding grows the layer box by 2x pad', Math.abs(T0.w - (wPlain + 4)) < 0.01 && Math.abs(T0.h - (hPlain + 4)) < 0.01,
+    { plain: [+wPlain.toFixed(2), +hPlain.toFixed(2)], boxed: [+T0.w.toFixed(2), +T0.h.toFixed(2)] });
+
+  draw();
+  const shotBox = renderToCanvas(300, { transparent: false });
+  const mm2px = 300 / 25.4;
+  const px = (x, y) => [...shotBox.getContext('2d').getImageData(Math.round(x * mm2px), Math.round(y * mm2px), 1, 1).data];
+  const padPx = px(T0.x + T0.w - 0.6, T0.y + T0.h / 2);
+  check('R2 box fill is painted inside the padding',
+    padPx[0] > 230 && padPx[1] > 200 && padPx[2] < 160, { rgb: padPx });
+
+  T0.outlineOn = true; T0.outline = '#ff0000'; T0.outlineW = 0.5; T0.boxOn = false;
+  syncTextMetrics(T0); draw();
+  const shotOut = renderToCanvas(300, { transparent: false });
+  const data = shotOut.getContext('2d').getImageData(
+    Math.round(T0.x * mm2px), Math.round(T0.y * mm2px),
+    Math.max(2, Math.round(T0.w * mm2px)), Math.max(2, Math.round(T0.h * mm2px))).data;
+  let red = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] > 140 && data[i + 1] < 110 && data[i + 2] < 110) red++;
+  }
+  check('R3 glyph outline draws in its own colour', red > 30, { redPixels: red });
+
+  const svgBox = buildSVG(300, false);
+  check('R4 svg export carries the outline stroke', /paint-order="stroke"/.test(svgBox), { found: /paint-order="stroke"/.test(svgBox) });
 
   return { results, passed: results.filter(r => r.pass).length, total: results.length };
 }

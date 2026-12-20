@@ -1,6 +1,6 @@
 // FIGURE EXPORT: raster PNG at a chosen dpi, or SVG with real vector overlays.
-import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl } from './model.js';
-import { renderToCanvas, renderLayerRaster, syncTextMetrics, headGeometry } from './render.js';
+import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl, arrowSegments } from './model.js';
+import { renderToCanvas, renderLayerRaster, syncTextMetrics, headGeometry, segTangent } from './render.js';
 import { getAsset } from './assets.js';
 import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
 import { richToSVG } from './richtext.js';
@@ -33,11 +33,29 @@ function imageHref(L, dpi) {
   return raster.toDataURL('image/png');
 }
 
+function textBoxPath(L) {
+  const shape = L.boxShape || 'round';
+  const r = shape === 'pill' ? Math.min(L.w, L.h) / 2
+    : shape === 'round' ? Math.min(L.boxRadius ?? 1.2, Math.min(L.w, L.h) / 2) : 0;
+  const paint = `fill="${L.boxFillOn !== false ? (L.boxFill || '#fff') : 'none'}"` +
+    (L.boxStrokeOn ? ` stroke="${L.boxStroke}" stroke-width="${fmt(L.boxStrokeW || 0.3)}"` : ' stroke="none"');
+  if (shape === 'ellipse') {
+    return `<ellipse cx="${fmt(L.x + L.w / 2)}" cy="${fmt(L.y + L.h / 2)}" rx="${fmt(L.w / 2)}" ry="${fmt(L.h / 2)}" ${paint}/>`;
+  }
+  return `<rect x="${fmt(L.x)}" y="${fmt(L.y)}" width="${fmt(L.w)}" height="${fmt(L.h)}"` +
+    (r > 0 ? ` rx="${fmt(r)}"` : '') + ` ${paint}/>`;
+}
+
 function svgText(L) {
   syncTextMetrics(L);
   const sizeMm = Math.max(0.2, (L.sizePt || 8) * PT_TO_MM);
   const fam = L.family || 'Helvetica, Arial, sans-serif';
-  return richToSVG(L.text, sizeMm, L.x, L.y, fam, L.bold, L.italic, L.color || '#111', L.lh || 1.25, esc).svg;
+  const pad = L.boxOn ? Math.max(0, L.boxPad ?? 1.1) : 0;
+  const opts = L.outlineOn ? { stroke: { color: L.outline || '#fff', w: Math.max(0.02, L.outlineW || 0.2) } } : null;
+  const box = L.boxOn ? textBoxPath(L) : '';
+  const text = richToSVG(L.text, sizeMm, L.x + pad, L.y + pad, fam, L.bold, L.italic,
+    L.color || '#111', L.lh || 1.25, esc, opts).svg;
+  return box + text;
 }
 
 function svgCallout(L) {
@@ -163,15 +181,17 @@ function layerToSVG(L, dpi) {
     }
     case 'line': case 'arrow': {
       const dash = L.dash > 0 ? ` stroke-dasharray="${fmt(L.dash)} ${fmt(L.dash * 0.8)}"` : '';
-      const c = curveCtrl(L);
-      const d = L.curve
-        ? `M ${fmt(L.x1)} ${fmt(L.y1)} Q ${fmt(c.x)} ${fmt(c.y)} ${fmt(L.x2)} ${fmt(L.y2)}`
-        : `M ${fmt(L.x1)} ${fmt(L.y1)} L ${fmt(L.x2)} ${fmt(L.y2)}`;
-      inner = `<path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}" stroke-linecap="round"${dash}/>`;
-      const endAng = Math.atan2(L.y2 - c.y, L.x2 - c.x);
-      const startAng = Math.atan2(L.y1 - c.y, L.x1 - c.x);
-      if (L.arrow === 'end' || L.arrow === 'both') inner += svgHead(L, { x: L.x2, y: L.y2 }, endAng);
-      if (L.arrow === 'start' || L.arrow === 'both') inner += svgHead(L, { x: L.x1, y: L.y1 }, startAng);
+      const segs = arrowSegments(L);
+      let d = `M ${fmt(segs[0].p0.x)} ${fmt(segs[0].p0.y)}`;
+      for (const s of segs) {
+        d += s.type === 'Q'
+          ? ` Q ${fmt(s.c.x)} ${fmt(s.c.y)} ${fmt(s.p1.x)} ${fmt(s.p1.y)}`
+          : ` L ${fmt(s.p1.x)} ${fmt(s.p1.y)}`;
+      }
+      inner = `<path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+      const first = segs[0], last = segs[segs.length - 1];
+      if (L.arrow === 'end' || L.arrow === 'both') inner += svgHead(L, last.p1, segTangent(last, 'end'));
+      if (L.arrow === 'start' || L.arrow === 'both') inner += svgHead(L, first.p0, segTangent(first, 'start'));
       return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
     }
     case 'text': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgText(L)}</g>`;

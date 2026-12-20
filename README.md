@@ -67,8 +67,15 @@ mm, fills with independent on/off.
 **Arrows** — five head styles (solid, stealth, open, tee, dot), on the end, both ends or
 neither, any size. **Curved arrows**: the `B` tool draws a bent arrow, and any arrow or line
 can be re-bent by dragging the diamond at its midpoint or by typing a signed offset in mm
-(“bend +12 mm” bows one way, −12 the other). Heads rotate with the tangent at the bend, on
-screen and in the SVG.
+(“bend +12 mm” bows one way, −12 the other). Heads rotate with the tangent, on screen and in
+every export.
+
+**Multi-node arrows** — an arrow is a list of nodes, not a segment: double-click anywhere on
+a line, click a `+` handle at a segment midpoint, or use `+ Node` / `+ Mid` in the inspector
+to add one; drag any node (Shift constrains it to 0/45/90° from its neighbour); delete it from
+the node list in the inspector. With three or more nodes the same `curve` value becomes a
+corner radius in mm, so the same control gives a sharp elbow (0) or a rounded routing (4–8).
+Each node's X/Y can be typed exactly.
 
 **Transform** — move, eight-handle resize (Shift keeps the aspect ratio), rotate about the
 centre (Shift snaps to 15°). Moving snaps to the page edges/centre and to other layers'
@@ -79,6 +86,12 @@ sub/superscripts, `\frac{a}{b}` for stacked fractions, and macros for Greek and 
 (`\alpha \Delta \mu \pm \times \approx \leq \rightarrow \infty` …). Unicode works too.
 The layout is computed once and reused by the canvas, the SVG writer and the PDF writer, so
 all three agree.
+
+**Text boxes** — any text layer can carry a box: rect / rounded / pill / ellipse, fill colour,
+edge colour and width, padding and corner radius. Separate from that, a glyph outline (text
+edge colour + width) puts a halo around the letters — the thing you need to keep a label
+legible over a micrograph. Six one-click styles: Plain, Caption, Chip, Frame, Mark, Halo.
+Padding is part of the layer's box, so selection, snapping and export all follow it.
 
 **Symbols** — `Ω Symbols` opens a palette of significance marks, markers, Greek, math and unit
 symbols, twelve arrow glyphs, numbered callouts (1–9) and ready-made dashed regions. Click to
@@ -154,8 +167,10 @@ text metrics, crop arithmetic (50 % crop must yield exactly half the millimetres
 alpha at centre vs corner, inverted vignette, PNG export dimensions at 300 dpi, white page,
 SVG structure, snapping to page edges, arrow heads and bend handles, rich-text measurement
 (scripts + fractions), Greek macro ink, callouts, an imported icon's ink and vector output,
-PDF structure (header, page tree, MediaBox in points, vector text ops) and both TIFF modes
-through the backend.
+PDF structure (header, page tree, MediaBox in points, vector text ops), both TIFF modes
+through the backend, multi-node arrows (insertion, corner rounding, per-node dragging, hit
+testing the new segment) and text boxes (padding arithmetic, painted fill, glyph outline
+colour, SVG `paint-order`).
 
 ```
 ./tools/check-modules.sh     # after editing JS: every module must parse as ESM

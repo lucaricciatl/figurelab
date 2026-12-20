@@ -3,6 +3,7 @@ import {
   state, PX_PER_MM, layerCenter, layerSize, layerBBox, layerDefaults, addLayer,
   findLayer, selLayer, select, topLayerAt, hitLayer, rotPt, invRotPt,
   beginGesture, endGesture, pushUndo, emit, changed, uid,
+  arrowPoints, setArrowPoints, syncLineBounds, insertArrowPoint,
 } from './model.js';
 import {
   draw, docToScreen, screenToDoc, screenToMm, scalePxPerMm, handleDocPositions,
@@ -148,11 +149,20 @@ function onDown(e) {
       for (const h of handleDocPositions(L)) {
         const sp = docToScreen(h);
         if (Math.hypot(sp.x - pos.x, sp.y - pos.y) <= 7) {
-          drag.mode = 'resize'; drag.handle = h.id; drag.layerId = L.id;
+          beginGesture();
+          let handle = h.id;
+          if (handle.startsWith('mid')) {
+            // a "+" on a segment: insert the node first, then drag it
+            const idx = insertArrowPoint(L, { x: h.x, y: h.y });
+            handle = 'n' + idx;
+            emit('layers'); emit('selection');
+          }
+          drag.mode = 'resize'; drag.handle = handle; drag.layerId = L.id;
           drag.startLayer = JSON.parse(JSON.stringify(L));
           drag.startCenter = layerCenter(L);
-          beginGesture();
           try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
+          updateCursor(pos);
+          draw();
           return;
         }
       }
@@ -287,6 +297,12 @@ function onDblClick(e) {
   select(hit.id); emit('selection');
   if (hit.type === 'text' || hit.type === 'label') emit('focusText');
   if (hit.type === 'image') enterCrop();
+  if (hit.type === 'line' || hit.type === 'arrow') {
+    pushUndo();
+    insertArrowPoint(hit, p);
+    emit('layers'); emit('selection');
+    changed();
+  }
   draw();
 }
 
@@ -298,8 +314,7 @@ function makeNew(type, p) {
     L._autoBend = true;        // bows the arrow out while it is being dragged
   }
   if (L.type === 'line' || L.type === 'arrow') {
-    L.x1 = p.x; L.y1 = p.y; L.x2 = p.x + 0.01; L.y2 = p.y;
-    normalizeLine(L);
+    setArrowPoints(L, [{ x: p.x, y: p.y }, { x: p.x + 0.01, y: p.y }]);
   } else if (type === 'scalebar') {
     L.x = p.x; L.y = p.y; L.w = 0.01; L.h = 1.1;
   } else {
@@ -321,7 +336,7 @@ function updateCreate(L, a, b, shift) {
       bx = a.x + Math.cos(snapped) * len;
       by = a.y + Math.sin(snapped) * len;
     }
-    L.x1 = a.x; L.y1 = a.y; L.x2 = bx; L.y2 = by;
+    setArrowPoints(L, [{ x: a.x, y: a.y }, { x: bx, y: by }]);
     if (L._autoBend) {
       const len = Math.hypot(bx - a.x, by - a.y);
       L.curve = Math.round(len * 0.24 * 10) / 10;
@@ -348,15 +363,12 @@ function updateCreate(L, a, b, shift) {
 
 function normalizeLine(L) {
   if (L.type !== 'line' && L.type !== 'arrow') return;
-  L.x = Math.min(L.x1, L.x2); L.y = Math.min(L.y1, L.y2);
-  L.w = Math.abs(L.x2 - L.x1); L.h = Math.abs(L.y2 - L.y1);
+  syncLineBounds(L);
 }
 
 function applyDelta(L, start, dx, dy) {
   if (L.type === 'line' || L.type === 'arrow') {
-    L.x1 = start.x1 + dx; L.x2 = start.x2 + dx;
-    L.y1 = start.y1 + dy; L.y2 = start.y2 + dy;
-    normalizeLine(L);
+    setArrowPoints(L, arrowPoints(start).map(p => ({ x: p.x + dx, y: p.y + dy })));
   } else {
     L.x = start.x + dx;
     L.y = start.y + dy;
@@ -377,9 +389,23 @@ function resizeTo(L, start, handle, p, shift, c0) {
       L._autoBend = false;
       return;
     }
-    if (handle === 'p1') { L.x1 = p.x; L.y1 = p.y; }
-    else { L.x2 = p.x; L.y2 = p.y; }
-    normalizeLine(L);
+    if (/^n\d+$/.test(handle)) {
+      const pts = arrowPoints(L);
+      const idx = parseInt(handle.slice(1), 10);
+      if (!pts[idx]) return;
+      let target = { x: p.x, y: p.y };
+      if (shift && pts.length > 1) {
+        // Shift: constrain the move to 0/45/90 degrees from the neighbouring node
+        const ref = pts[idx === 0 ? 1 : idx - 1];
+        const ang = Math.atan2(target.y - ref.y, target.x - ref.x);
+        const snapped = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+        const len = Math.hypot(target.x - ref.x, target.y - ref.y);
+        target = { x: ref.x + Math.cos(snapped) * len, y: ref.y + Math.sin(snapped) * len };
+      }
+      pts[idx] = target;
+      setArrowPoints(L, pts);
+      return;
+    }
     return;
   }
   const pl = invRotPt(p, c0, start.rot);

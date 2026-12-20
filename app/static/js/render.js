@@ -1,7 +1,7 @@
 // Canvas renderer: page, layers, vignette compositing, rulers, selection chrome.
 import {
   state, PX_PER_MM, PT_TO_MM, layerCenter, layerSize, layerCorners, layerBBox,
-  hitLayer, selLayer, rotPt, curveCtrl, curvePointAt,
+  hitLayer, selLayer, rotPt, curveCtrl, curvePointAt, arrowPoints, arrowSegments,
 } from './model.js';
 import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
@@ -41,8 +41,9 @@ export function syncTextMetrics(L) {
   const fam = L.family || 'Helvetica, "Helvetica Neue", Arial, sans-serif';
   const lh = L.type === 'label' ? 1.15 : (L.lh || 1.25);
   const lay = layoutRich(L.text, fam, L.bold, L.italic, lh);
-  L._w = Math.max(lay.w * sizeMm, sizeMm * 0.35);
-  L._h = Math.max(lay.h * sizeMm, sizeMm * 0.5);
+  const pad = L.boxOn ? Math.max(0, L.boxPad ?? 1.1) : 0;
+  L._w = Math.max(lay.w * sizeMm, sizeMm * 0.35) + pad * 2;
+  L._h = Math.max(lay.h * sizeMm, sizeMm * 0.5) + pad * 2;
   L.w = L._w;
   L.h = L._h;
 }
@@ -108,11 +109,35 @@ function paintShape(ctx, L) {
   }
 }
 
+function paintTextBox(ctx, L) {
+  const shape = L.boxShape || 'round';
+  const w = Math.max(0.01, L.w), h = Math.max(0.01, L.h);
+  const pillR = Math.min(w, h) / 2;
+  const roundR = Math.min(Math.max(0, L.boxRadius ?? 1.2), Math.min(w, h) / 2);
+  ctx.beginPath();
+  if (shape === 'ellipse') ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  else if (shape === 'pill') { if (ctx.roundRect) ctx.roundRect(0, 0, w, h, pillR); else ctx.rect(0, 0, w, h); }
+  else if (shape === 'round') { if (ctx.roundRect) ctx.roundRect(0, 0, w, h, roundR); else ctx.rect(0, 0, w, h); }
+  else ctx.rect(0, 0, w, h);
+  if (L.boxFillOn !== false) { ctx.fillStyle = L.boxFill || '#ffffff'; ctx.fill(); }
+  if (L.boxStrokeOn && (L.boxStrokeW || 0) > 0) {
+    ctx.lineWidth = L.boxStrokeW;
+    ctx.strokeStyle = L.boxStroke || '#111318';
+    ctx.stroke();
+  }
+}
+
 function paintText(ctx, L) {
   const sizeMm = Math.max(0.2, (L.sizePt || 8) * PT_TO_MM);
   syncTextMetrics(L);
+  const pad = L.boxOn ? Math.max(0, L.boxPad ?? 1.1) : 0;
+  if (L.boxOn) paintTextBox(ctx, L);
+  ctx.save();
+  ctx.translate(pad, pad);
   const fam = L.family || 'Helvetica, "Helvetica Neue", Arial, sans-serif';
-  drawRich(ctx, L.text, sizeMm, fam, L.bold, L.italic, L.color || '#111', L.lh || 1.25);
+  drawRich(ctx, L.text, sizeMm, fam, L.bold, L.italic, L.color || '#111', L.lh || 1.25,
+    L.outlineOn ? { stroke: { color: L.outline || '#ffffff', w: Math.max(0.02, L.outlineW || 0.2) } } : null);
+  ctx.restore();
 }
 
 function paintCallout(ctx, L) {
@@ -229,8 +254,14 @@ function paintHead(ctx, L, p, ang) {
   ctx.restore();
 }
 
+export function segTangent(seg, which) {
+  const from = which === 'start' ? seg.p0 : (seg.c || seg.p0);
+  const to = which === 'start' ? (seg.c || seg.p1) : seg.p1;
+  return Math.atan2(to.y - from.y, to.x - from.x);
+}
+
 function paintLine(ctx, L) {
-  const a = { x: L.x1, y: L.y1 }, b = { x: L.x2, y: L.y2 }, c = curveCtrl(L);
+  const segs = arrowSegments(L);
   ctx.save();
   ctx.strokeStyle = L.stroke;
   ctx.lineWidth = L.strokeW;
@@ -238,14 +269,16 @@ function paintLine(ctx, L) {
   ctx.lineJoin = 'round';
   ctx.setLineDash(L.dash > 0 ? [L.dash, L.dash * 0.8] : []);
   ctx.beginPath();
-  ctx.moveTo(a.x, a.y);
-  if (L.curve) ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
-  else ctx.lineTo(b.x, b.y);
+  ctx.moveTo(segs[0].p0.x, segs[0].p0.y);
+  for (const s of segs) {
+    if (s.type === 'Q') ctx.quadraticCurveTo(s.c.x, s.c.y, s.p1.x, s.p1.y);
+    else ctx.lineTo(s.p1.x, s.p1.y);
+  }
   ctx.stroke();
   ctx.restore();
-  // tangents at the ends come from the control point, so heads follow the bend
-  if (L.arrow === 'end' || L.arrow === 'both') paintHead(ctx, L, b, Math.atan2(b.y - c.y, b.x - c.x));
-  if (L.arrow === 'start' || L.arrow === 'both') paintHead(ctx, L, a, Math.atan2(a.y - c.y, a.x - c.x));
+  const first = segs[0], last = segs[segs.length - 1];
+  if (L.arrow === 'end' || L.arrow === 'both') paintHead(ctx, L, last.p1, segTangent(last, 'end'));
+  if (L.arrow === 'start' || L.arrow === 'both') paintHead(ctx, L, first.p0, segTangent(first, 'start'));
 }
 
 export function paintLayer(ctx, L) {
@@ -425,12 +458,17 @@ export const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
 export function handleDocPositions(L) {
   if (L.type === 'line' || L.type === 'arrow') {
-    const mid = curvePointAt(L, 0.5);
-    return [
-      { id: 'p1', x: L.x1, y: L.y1 },
-      { id: 'pm', x: mid.x, y: mid.y },
-      { id: 'p2', x: L.x2, y: L.y2 },
-    ];
+    const pts = arrowPoints(L);
+    const out = pts.map((p, i) => ({ id: 'n' + i, x: p.x, y: p.y }));
+    if (pts.length === 2) {
+      const mid = curvePointAt(L, 0.5);
+      out.splice(1, 0, { id: 'pm', x: mid.x, y: mid.y });
+    }
+    // "+" handles at the middle of every segment: click to insert a node there
+    for (let i = 0; i < pts.length - 1; i++) {
+      out.push({ id: 'mid' + i, x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 });
+    }
+    return out;
   }
   const c = layerCenter(L), sz = layerSize(L);
   const hw = sz.w / 2, hh = sz.h / 2;
@@ -477,6 +515,13 @@ export function drawSelection(ctx) {
         ctx.moveTo(p.x, p.y - 5.5); ctx.lineTo(p.x + 5.5, p.y);
         ctx.lineTo(p.x, p.y + 5.5); ctx.lineTo(p.x - 5.5, p.y);
         ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (h.id.startsWith('mid')) {
+        // hollow plus = click to add a node on this segment
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3.4, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(p.x - 2, p.y); ctx.lineTo(p.x + 2, p.y);
+        ctx.moveTo(p.x, p.y - 2); ctx.lineTo(p.x, p.y + 2);
+        ctx.stroke();
       } else {
         ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }

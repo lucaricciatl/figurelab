@@ -2,7 +2,7 @@
 import {
   state, selLayer, select, changed, pushUndo, emit, removeLayer,
   duplicateLayer, moveLayer, setLayerOrder, PT_TO_MM, MM_TO_PT, FONTS, BLENDS, HEAD_STYLES,
-  addLayer, layerDefaults,
+  addLayer, layerDefaults, arrowPoints, setArrowPoints,
 } from './model.js';
 import { draw, syncTextMetrics } from './render.js';
 import { enterCrop, applyCrop, cancelCrop, setTool } from './interact.js';
@@ -368,6 +368,67 @@ export function renderInspector() {
     }));
   }
 
+  // ---- text box, glyph outline, one-click styles
+  if (L.type === 'text') {
+    const apply = (patchObj) => {
+      pushUndo();
+      Object.assign(L, patchObj);
+      syncTextMetrics(L);
+      changed(); emit('selection'); renderInspector(); draw();
+    };
+    body.append(group('Box & outline', b => {
+      b.append(row('Box', checkbox('', !!L.boxOn, v => {
+        L.boxOn = v; syncTextMetrics(L); changed(); emit('selection'); renderInspector(); draw();
+      })));
+      if (L.boxOn) {
+        b.append(row('Shape', seg([
+          { value: 'rect', label: 'Rect' }, { value: 'round', label: 'Round' },
+          { value: 'pill', label: 'Pill' }, { value: 'ellipse', label: 'Ellipse' },
+        ], L.boxShape || 'round', v => { L.boxShape = v; changed(); emit('selection'); })));
+        b.append(row('Fill', checkbox('', L.boxFillOn !== false, v => { L.boxFillOn = v; changed(); emit('selection'); }),
+          colorInput(L.boxFill || '#ffffff', c => { L.boxFill = c; changed(); })));
+        b.append(row('Edge', checkbox('', !!L.boxStrokeOn, v => { L.boxStrokeOn = v; changed(); emit('selection'); }),
+          colorInput(L.boxStroke || '#111318', c => { L.boxStroke = c; changed(); })));
+        b.append(unitRow('Edge w', numInput({ value: (L.boxStrokeW || 0.3) * MM_TO_PT, step: 0.25, min: 0, max: 20,
+          onInput: v => { L.boxStrokeW = v * PT_TO_MM; changed(); } }), 'pt'));
+        b.append(unitRow('Padding', numInput({ value: L.boxPad ?? 1.1, step: 0.2, min: 0, max: 20,
+          onInput: v => { L.boxPad = v; syncTextMetrics(L); changed(); } }), 'mm'));
+        if (L.boxShape === 'round' || L.boxShape === 'rect') {
+          b.append(unitRow('Corner', numInput({ value: L.boxRadius ?? 1.2, step: 0.2, min: 0, max: 30,
+            onInput: v => { L.boxRadius = v; changed(); } }), 'mm'));
+        }
+      }
+      b.append(row('Text edge', checkbox('', !!L.outlineOn, v => { L.outlineOn = v; changed(); emit('selection'); }),
+        colorInput(L.outline || '#ffffff', c => { L.outline = c; changed(); })));
+      if (L.outlineOn) {
+        b.append(unitRow('Edge w', numInput({ value: (L.outlineW || 0.2) * MM_TO_PT, step: 0.25, min: 0.25, max: 20,
+          onInput: v => { L.outlineW = v * PT_TO_MM; changed(); } }), 'pt'));
+      }
+    }));
+
+    body.append(group('Styles', b => {
+      const styles = [
+        ['Plain', { boxOn: false, outlineOn: false }],
+        ['Caption', { boxOn: true, boxShape: 'round', boxFill: '#ffffff', boxFillOn: true, boxStroke: '#9aa3ad', boxStrokeOn: true, boxStrokeW: 0.25, boxPad: 1.4, boxRadius: 1.2, outlineOn: false }],
+        ['Chip', { boxOn: true, boxShape: 'pill', boxFill: '#111318', boxFillOn: true, boxStrokeOn: false, boxPad: 1.8, color: '#ffffff' }],
+        ['Frame', { boxOn: true, boxShape: 'rect', boxFillOn: false, boxStroke: '#111318', boxStrokeOn: true, boxStrokeW: 0.5, boxPad: 1.2, outlineOn: false }],
+        ['Mark', { boxOn: true, boxShape: 'rect', boxFill: '#ffe680', boxFillOn: true, boxStrokeOn: false, boxPad: 1.0, boxRadius: 0.4 }],
+        ['Halo', { boxOn: false, outlineOn: true, outline: '#ffffff', outlineW: 0.45 }],
+      ];
+      const wrap = h('div', 'chips');
+      for (const [name, patchObj] of styles) {
+        const btn2 = h('button', 'chip', name);
+        btn2.addEventListener('click', () => apply(patchObj));
+        wrap.append(btn2);
+      }
+      b.append(wrap);
+      const hint = h('div', 'insp-empty');
+      hint.style.padding = '2px 0 0';
+      hint.textContent = 'Chip/Mark recolour the text; Halo puts a white edge around the glyphs (works over photos).';
+      b.append(hint);
+    }));
+  }
+
   // ---- panel label
   if (L.type === 'label') {
     body.append(group('Panel label', b => {
@@ -451,13 +512,58 @@ export function renderInspector() {
   // ---- geometry
   body.append(group('Position & size', b => {
     if (L.type === 'line' || L.type === 'arrow') {
-      b.append(row('Point 1', numInput({ value: L.x1, step: 0.5, onInput: v => { L.x1 = v; L.x = Math.min(L.x1, L.x2); changed(); }, liveGet: () => L.x1 }),
-        numInput({ value: L.y1, step: 0.5, onInput: v => { L.y1 = v; changed(); }, liveGet: () => L.y1 })));
-      b.append(row('Point 2', numInput({ value: L.x2, step: 0.5, onInput: v => { L.x2 = v; changed(); }, liveGet: () => L.x2 }),
-        numInput({ value: L.y2, step: 0.5, onInput: v => { L.y2 = v; changed(); }, liveGet: () => L.y2 })));
-      const len = Math.hypot(L.x2 - L.x1, L.y2 - L.y1);
-      const ang = Math.atan2(L.y2 - L.y1, L.x2 - L.x1) * 180 / Math.PI;
-      b.append(h('div', 'insp-empty', `length ${len.toFixed(2)} mm · ${ang.toFixed(1)}°`));
+      const pts = arrowPoints(L);
+      pts.forEach((p, i) => {
+        const xin = numInput({ value: p.x, step: 0.5, onInput: v => {
+          const next = arrowPoints(L); next[i].x = v; setArrowPoints(L, next); changed();
+        }, liveGet: () => arrowPoints(L)[i] && arrowPoints(L)[i].x });
+        const yin = numInput({ value: p.y, step: 0.5, onInput: v => {
+          const next = arrowPoints(L); next[i].y = v; setArrowPoints(L, next); changed();
+        }, liveGet: () => arrowPoints(L)[i] && arrowPoints(L)[i].y });
+        const del = h('button', 'minibtn danger', '✕');
+        del.title = 'Delete this node';
+        del.disabled = pts.length <= 2;
+        del.style.opacity = pts.length <= 2 ? '.3' : '1';
+        del.addEventListener('click', () => {
+          if (pts.length <= 2) return;
+          pushUndo();
+          const next = arrowPoints(L).filter((_, k) => k !== i);
+          setArrowPoints(L, next);
+          changed(); emit('selection'); renderInspector(); draw();
+        });
+        const nodeRow = h('div', 'row');
+        nodeRow.append(h('label', '', `#${i + 1}`), xin, yin, del);
+        b.append(nodeRow);
+      });
+      const add = h('button', 'btn ghost grow', '+ Node');
+      add.addEventListener('click', () => {
+        pushUndo();
+        const cur = arrowPoints(L);
+        const a = cur[cur.length - 2], bpt = cur[cur.length - 1];
+        const dx = bpt.x - a.x, dy = bpt.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        cur.push({ x: bpt.x + (dx / len) * 6, y: bpt.y + (dy / len) * 6 });
+        setArrowPoints(L, cur);
+        changed(); emit('selection'); renderInspector(); draw();
+      });
+      const mid = h('button', 'btn ghost grow', '+ Mid');
+      mid.title = 'Insert a node halfway along the longest segment';
+      mid.addEventListener('click', () => {
+        pushUndo();
+        const cur = arrowPoints(L);
+        let best = 0, bestLen = -1;
+        for (let k = 0; k < cur.length - 1; k++) {
+          const d = Math.hypot(cur[k + 1].x - cur[k].x, cur[k + 1].y - cur[k].y);
+          if (d > bestLen) { bestLen = d; best = k; }
+        }
+        const p = { x: (cur[best].x + cur[best + 1].x) / 2, y: (cur[best].y + cur[best + 1].y) / 2 };
+        cur.splice(best + 1, 0, p);
+        setArrowPoints(L, cur);
+        changed(); emit('selection'); renderInspector(); draw();
+      });
+      b.append(pair(add, mid));
+      const total = pts.reduce((sum, p, k) => k ? sum + Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0, 0);
+      b.append(h('div', 'insp-empty', `${pts.length} nodes · path ${total.toFixed(1)} mm · double-click the line or a + handle to add a node`));
     } else {
       b.append(unitRow('X', numInput({ value: L.x, step: 0.5, onInput: v => { L.x = v; changed(); }, liveGet: () => L.x }), 'mm'));
       b.append(unitRow('Y', numInput({ value: L.y, step: 0.5, onInput: v => { L.y = v; changed(); }, liveGet: () => L.y }), 'mm'));

@@ -60,7 +60,15 @@ export function layerDefaults(type, extra = {}) {
     ellipse: { name: 'Ellipse', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: 0.35, dash: 0 },
     line: { name: 'Line', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'none', head: 2.2, headStyle: 'triangle', curve: 0 },
     arrow: { name: 'Arrow', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'end', head: 2.2, headStyle: 'triangle', curve: 0 },
-    text: { name: 'Text', text: 'Text', sizePt: 8, family: FONTS[0].id, bold: false, italic: false, color: '#111318', align: 'left', lh: 1.25 },
+    text: {
+      name: 'Text', text: 'Text', sizePt: 8, family: FONTS[0].id, bold: false, italic: false,
+      color: '#111318', align: 'left', lh: 1.25,
+      // glyph outline
+      outlineOn: false, outline: '#ffffff', outlineW: 0.25,
+      // text box behind the glyphs
+      boxOn: false, boxShape: 'round', boxFill: '#ffffff', boxFillOn: true,
+      boxStroke: '#111318', boxStrokeOn: false, boxStrokeW: 0.3, boxPad: 1.1, boxRadius: 1.2,
+    },
     label: { name: 'Label', text: 'a', sizePt: 12, color: '#111318', bold: true, boxed: false, boxColor: '#ffffff' },
     scalebar: { name: 'Scale bar', w: 10, h: 1.1, color: '#111318', label: '5 µm', labelSizePt: 7, ticks: true },
     callout: {
@@ -90,6 +98,108 @@ export function layerSize(L) {
     return { w: b.w, h: b.h };
   }
   return { w: L.w, h: L.h };
+}
+
+// ---- arrow node lists -------------------------------------------------------
+// A line/arrow is a list of points. Two points behave as before (a straight chord that can bow
+// via `curve`); three or more points are a polyline whose corners get `curve` mm of rounding.
+export function arrowPoints(L) {
+  if (Array.isArray(L.pts) && L.pts.length >= 2) return L.pts.map(p => ({ x: p.x, y: p.y }));
+  return [{ x: L.x1, y: L.y1 }, { x: L.x2, y: L.y2 }];
+}
+export function syncLineBounds(L) {
+  const pts = arrowPoints(L);
+  L.x1 = Math.round(pts[0].x * 100) / 100;
+  L.y1 = Math.round(pts[0].y * 100) / 100;
+  L.x2 = Math.round(pts[pts.length - 1].x * 100) / 100;
+  L.y2 = Math.round(pts[pts.length - 1].y * 100) / 100;
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  L.x = Math.min(...xs); L.y = Math.min(...ys);
+  L.w = Math.max(...xs) - L.x; L.h = Math.max(...ys) - L.y;
+}
+export function setArrowPoints(L, pts) {
+  L.pts = pts.map(p => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }));
+  syncLineBounds(L);
+}
+
+// Path description: a list of segments (L = straight, Q = quadratic with control c).
+export function arrowSegments(L) {
+  const pts = arrowPoints(L);
+  const segs = [];
+  if (pts.length === 2) {
+    if (L.curve) {
+      const c = curveCtrl(L);
+      segs.push({ type: 'Q', p0: pts[0], c, p1: pts[1] });
+    } else {
+      segs.push({ type: 'L', p0: pts[0], p1: pts[1] });
+    }
+    return segs;
+  }
+  const r = Math.max(0, L.curve || 0);
+  let cur = pts[0];
+  const unit = (a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    return { x: dx / len, y: dy / len, len };
+  };
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1], v = pts[i], next = pts[i + 1];
+    const a = unit(prev, v), b = unit(v, next);
+    const rIn = Math.min(r, a.len / 2), rOut = Math.min(r, b.len / 2);
+    const entry = { x: v.x - a.x * rIn, y: v.y - a.y * rIn };
+    const exit = { x: v.x + b.x * rOut, y: v.y + b.y * rOut };
+    if (r <= 0.001) {
+      segs.push({ type: 'L', p0: cur, p1: v });
+      cur = v;
+    } else {
+      segs.push({ type: 'L', p0: cur, p1: entry });
+      segs.push({ type: 'Q', p0: entry, c: v, p1: exit });
+      cur = exit;
+    }
+  }
+  segs.push({ type: 'L', p0: cur, p1: pts[pts.length - 1] });
+  return segs;
+}
+
+export function arrowPolyline(L, perSeg = 14) {
+  const segs = arrowSegments(L);
+  const out = [];
+  for (const s of segs) {
+    if (s.type === 'L') {
+      out.push({ x: s.p0.x, y: s.p0.y });
+    } else {
+      for (let i = 0; i <= perSeg; i++) {
+        const t = i / perSeg, u = 1 - t;
+        out.push({
+          x: u * u * s.p0.x + 2 * u * t * s.c.x + t * t * s.p1.x,
+          y: u * u * s.p0.y + 2 * u * t * s.c.y + t * t * s.p1.y,
+        });
+      }
+    }
+  }
+  out.push({ x: segs[segs.length - 1].p1.x, y: segs[segs.length - 1].p1.y });
+  return out;
+}
+
+// Insert a point on the segment closest to `pt`, keeping the shape.
+export function insertArrowPoint(L, pt) {
+  const pts = arrowPoints(L);
+  const segs = arrowSegments(L);
+  // find the nearest sampled position along the *point list*, not the rounded path
+  let best = { i: 0, d: Infinity, p: null };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const vx = b.x - a.x, vy = b.y - a.y;
+    const len2 = vx * vx + vy * vy || 1;
+    let t = ((pt.x - a.x) * vx + (pt.y - a.y) * vy) / len2;
+    t = Math.max(0.08, Math.min(0.92, t));
+    const p = { x: a.x + t * vx, y: a.y + t * vy };
+    const d = Math.hypot(pt.x - p.x, pt.y - p.y);
+    if (d < best.d) best = { i, d, p };
+  }
+  const next = pts.slice();
+  next.splice(best.i + 1, 0, best.p);
+  setArrowPoints(L, next);
+  return best.i + 1;
 }
 
 // ---- curved lines: a quadratic bezier whose control point sits `curve` mm off the chord
@@ -140,7 +250,7 @@ export function layerCorners(L) {
 }
 export function layerBBox(L) {
   if (L.type === 'line' || L.type === 'arrow') {
-    const pts = (L.curve ? curvePolyline(L, 24) : [{ x: L.x1, y: L.y1 }, { x: L.x2, y: L.y2 }]);
+    const pts = (L.curve || (L.pts && L.pts.length > 2)) ? arrowPolyline(L) : arrowPoints(L);
     const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     const y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -153,7 +263,7 @@ export function layerBBox(L) {
 export function hitLayer(L, pt, tol = 1.2) {
   if (!L.visible || L.locked) return false;
   if (L.type === 'line' || L.type === 'arrow') {
-    const pts = curvePolyline(L, 40);
+    const pts = arrowPolyline(L);
     let d = Infinity;
     for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(pt, pts[i], pts[i + 1]));
     return d <= Math.max(tol, L.strokeW * 1.4);
