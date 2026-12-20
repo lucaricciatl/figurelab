@@ -1,8 +1,9 @@
 // Canvas renderer: page, layers, vignette compositing, rulers, selection chrome.
 import {
   state, PX_PER_MM, PT_TO_MM, layerCenter, layerSize, layerCorners, layerBBox,
-  hitLayer, selLayer, rotPt, curveCtrl, curvePointAt, arrowPoints, arrowSegments,
+  hitLayer, selLayer, rotPt, curveCtrl, curvePointAt, arrowPoints, arrowSegments, effWeight,
 } from './model.js';
+import { fontStack } from './fonts.js';
 import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
 
@@ -38,9 +39,9 @@ let measureCtx = null;
 export function syncTextMetrics(L) {
   if (L.type !== 'text' && L.type !== 'label') return;
   const sizeMm = Math.max(0.2, (L.sizePt || 8) * PT_TO_MM);
-  const fam = L.family || 'Helvetica, "Helvetica Neue", Arial, sans-serif';
+  const fam = fontStack(L.family);
   const lh = L.type === 'label' ? 1.15 : (L.lh || 1.25);
-  const lay = layoutRich(L.text, fam, L.bold, L.italic, lh);
+  const lay = layoutRich(L.text, fam, effWeight(L), L.italic, lh);
   const pad = L.boxOn ? Math.max(0, L.boxPad ?? 1.1) : 0;
   L._w = Math.max(lay.w * sizeMm, sizeMm * 0.35) + pad * 2;
   L._h = Math.max(lay.h * sizeMm, sizeMm * 0.5) + pad * 2;
@@ -49,10 +50,9 @@ export function syncTextMetrics(L) {
 }
 
 function fontString(L, sizeMm) {
-  const fam = L.family || 'Helvetica, Arial, sans-serif';
-  const weight = L.bold ? '700' : '400';
+  const fam = fontStack(L.family || 'Helvetica Neue');
   const style = L.italic ? 'italic' : 'normal';
-  return `${style} ${weight} ${sizeMm}px ${fam}`;
+  return `${style} ${effWeight(L)} ${sizeMm}px ${fam}`;
 }
 
 // ------------------------------------------------------------------ layer paint
@@ -134,8 +134,8 @@ function paintText(ctx, L) {
   if (L.boxOn) paintTextBox(ctx, L);
   ctx.save();
   ctx.translate(pad, pad);
-  const fam = L.family || 'Helvetica, "Helvetica Neue", Arial, sans-serif';
-  drawRich(ctx, L.text, sizeMm, fam, L.bold, L.italic, L.color || '#111', L.lh || 1.25,
+  const fam = fontStack(L.family);
+  drawRich(ctx, L.text, sizeMm, fam, effWeight(L), L.italic, L.color || '#111', L.lh || 1.25,
     L.outlineOn ? { stroke: { color: L.outline || '#ffffff', w: Math.max(0.02, L.outlineW || 0.2) } } : null);
   ctx.restore();
 }
@@ -178,7 +178,7 @@ function paintSvg(ctx, L) {
 function paintLabel(ctx, L) {
   const sizeMm = Math.max(0.2, (L.sizePt || 12) * PT_TO_MM);
   syncTextMetrics(L);
-  ctx.font = fontString(L, sizeMm);
+  ctx.font = `${L.italic ? 'italic ' : 'normal '}${effWeight(L)} ${sizeMm}px ${fontStack(L.family || 'Helvetica Neue')}`;
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
   if (L.boxed) {

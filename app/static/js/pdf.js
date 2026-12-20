@@ -2,9 +2,10 @@
 // embedded raster images. No dependencies. Text stays vector when it only uses Latin-1 plus
 // Greek (Greek goes through the built-in Symbol font); any other glyph falls back to a
 // 600-dpi raster of that layer, so nothing is silently dropped.
-import { state, PT_TO_MM, arrowSegments } from './model.js';
+import { state, PT_TO_MM, arrowSegments, effWeight } from './model.js';
 import { layoutRich, SCRIPT } from './richtext.js';
 import { headGeometry, rasterLayerToCanvas, segTangent } from './render.js';
+import { standardPdfFamily } from './fonts.js';
 
 const K = 72 / 25.4;                 // mm -> pt
 const pt = v => v * K;
@@ -340,25 +341,31 @@ export async function buildPDF(opts = {}) {
       case 'text': {
         const sizeMm = (L.sizePt || 8) * PT_TO_MM;
         const pad = L.boxOn ? Math.max(0, L.boxPad ?? 1.1) : 0;
-        if (L.boxOn) {
-          const shape = L.boxShape || 'round';
-          const fill = L.boxFillOn !== false ? (L.boxFill || '#ffffff') : null;
-          const stroke = L.boxStrokeOn ? (L.boxStroke || '#111318') : null;
-          if (shape === 'ellipse') {
-            page.ellipse(L.x + L.w / 2, L.y + L.h / 2, L.w / 2, L.h / 2,
-              { fill, stroke, lw: L.boxStrokeW || 0.3, alpha });
-          } else {
-            const r = shape === 'pill' ? Math.min(L.w, L.h) / 2
-              : shape === 'round' ? Math.min(L.boxRadius ?? 1.2, Math.min(L.w, L.h) / 2) : 0;
-            page.rect(L.x, L.y, L.w, L.h, { fill, stroke, lw: L.boxStrokeW || 0.3, radius: r, alpha });
-          }
-        }
         const glyphStroke = L.outlineOn
           ? { strokeColor: L.outline || '#ffffff', strokeW: Math.max(0.02, L.outlineW || 0.2) }
           : null;
-        if (textSupported(L.text || '')) {
-          const baseFont = fontKey(L);
-          const lay = layoutRich(L.text, L.family || 'Helvetica', L.bold, L.italic, L.lh || 1.25);
+        // a PDF can only carry the standard 14 fonts: keep text vector for their metric
+        // twins (Helvetica/Arial, Times/Georgia, Courier/Mono) and rasterise everything
+        // else (Montserrat, Futura, …) at 600 dpi instead of silently substituting a font.
+        const stdFont = textSupported(L.text || '')
+          ? standardPdfFamily(L.family || 'Helvetica Neue', effWeight(L), L.italic)
+          : null;
+        if (stdFont) {
+          if (L.boxOn) {
+            const shape = L.boxShape || 'round';
+            const fill = L.boxFillOn !== false ? (L.boxFill || '#ffffff') : null;
+            const stroke = L.boxStrokeOn ? (L.boxStroke || '#111318') : null;
+            if (shape === 'ellipse') {
+              page.ellipse(L.x + L.w / 2, L.y + L.h / 2, L.w / 2, L.h / 2,
+                { fill, stroke, lw: L.boxStrokeW || 0.3, alpha });
+            } else {
+              const r = shape === 'pill' ? Math.min(L.w, L.h) / 2
+                : shape === 'round' ? Math.min(L.boxRadius ?? 1.2, Math.min(L.w, L.h) / 2) : 0;
+              page.rect(L.x, L.y, L.w, L.h, { fill, stroke, lw: L.boxStrokeW || 0.3, radius: r, alpha });
+            }
+          }
+          const baseFont = stdFont;
+          const lay = layoutRich(L.text, L.family || 'Helvetica', effWeight(L), L.italic, L.lh || 1.25);
           lay.lines.forEach(line => {
             const baseY = pad ? L.y + pad + (line.y + (line.base || 0.8)) * sizeMm
                               : L.y + (line.y + (line.base || 0.8)) * sizeMm;
@@ -369,7 +376,7 @@ export async function buildPDF(opts = {}) {
                   fontsUsed.add(r.font);
                   page.text(x, baseY + it.shift * sizeMm, r.str,
                     { font: r.font, sizeMm: sizeMm * it.scale, color: L.color, alpha, ...(glyphStroke || {}) });
-                  x += layoutRich(r.str, L.family || 'Helvetica', L.bold, L.italic).w * sizeMm * it.scale;
+                  x += layoutRich(r.str, L.family || 'Helvetica', effWeight(L), L.italic).w * sizeMm * it.scale;
                 }
               } else {
                 // fraction: numerator, rule, denominator (Greek splits into Symbol runs)
@@ -379,7 +386,7 @@ export async function buildPDF(opts = {}) {
                   for (const r of fontRuns(text, baseFont)) {
                     fontsUsed.add(r.font);
                     page.text(x, y0, r.str, { font: r.font, sizeMm: s, color: L.color, alpha, ...(glyphStroke || {}) });
-                    x += layoutRich(r.str, L.family || 'Helvetica', L.bold, L.italic).w * s;
+                    x += layoutRich(r.str, L.family || 'Helvetica', effWeight(L), L.italic).w * s;
                   }
                 };
                 drawPart(it.num, pad + L.x + it.numX * sizeMm, baseY - 0.30 * sizeMm);
@@ -404,7 +411,7 @@ export async function buildPDF(opts = {}) {
           page.rect(L.x - sizeMm * 0.22, L.y - sizeMm * 0.22, L.w + sizeMm * 0.44, L.h + sizeMm * 0.3,
             { fill: L.boxColor || '#ffffff', alpha });
         }
-        const f = L.bold ? 'Helvetica-Bold' : 'Helvetica';
+        const f = standardPdfFamily(L.family || 'Helvetica Neue', effWeight(L) || 700, false) || 'Helvetica-Bold';
         fontsUsed.add(f);
         page.text(L.x, L.y + sizeMm * 0.80, L.text || 'a', { font: f, sizeMm, color: L.color, alpha });
         break;

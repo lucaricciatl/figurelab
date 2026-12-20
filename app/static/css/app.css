@@ -282,3 +282,22 @@ kbd {
 .iconcell:hover { border-color: var(--accent); background: #1e2531; }
 .iconcell svg { width: 100%; height: 100%; max-width: 42px; max-height: 42px; }
 .icons-empty { color: var(--fg3); font-size: 11.5px; padding: 14px 4px; line-height: 1.6; }
+
+.fontlist { max-height: 58vh; overflow-y: auto; border-top: 1px solid var(--line); margin-top: 2px; }
+.fontlist::-webkit-scrollbar { width: 8px; }
+.fontlist::-webkit-scrollbar-thumb { background: #3a404b; border-radius: 4px; }
+.fontgroup {
+  position: sticky; top: 0; z-index: 1; padding: 6px 2px 4px;
+  font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg3);
+  background: var(--bg2);
+}
+.fontrow {
+  width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 5px 8px; background: transparent; border: 0; border-radius: 5px; color: var(--fg);
+  text-align: left;
+}
+.fontrow:hover { background: var(--bg3); }
+.fontrow.current { background: #23324a; color: #cfe2ff; }
+.fontname { font-size: 16px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fontnote { font-size: 10px; color: var(--fg3); flex: none; }
+.fontbtn { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

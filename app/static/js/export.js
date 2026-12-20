@@ -1,5 +1,6 @@
 // FIGURE EXPORT: raster PNG at a chosen dpi, or SVG with real vector overlays.
-import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl, arrowSegments } from './model.js';
+import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl, arrowSegments, effWeight } from './model.js';
+import { fontStack } from './fonts.js';
 import { renderToCanvas, renderLayerRaster, syncTextMetrics, headGeometry, segTangent } from './render.js';
 import { getAsset } from './assets.js';
 import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
@@ -49,11 +50,11 @@ function textBoxPath(L) {
 function svgText(L) {
   syncTextMetrics(L);
   const sizeMm = Math.max(0.2, (L.sizePt || 8) * PT_TO_MM);
-  const fam = L.family || 'Helvetica, Arial, sans-serif';
+  const fam = fontStack(L.family);
   const pad = L.boxOn ? Math.max(0, L.boxPad ?? 1.1) : 0;
   const opts = L.outlineOn ? { stroke: { color: L.outline || '#fff', w: Math.max(0.02, L.outlineW || 0.2) } } : null;
   const box = L.boxOn ? textBoxPath(L) : '';
-  const text = richToSVG(L.text, sizeMm, L.x + pad, L.y + pad, fam, L.bold, L.italic,
+  const text = richToSVG(L.text, sizeMm, L.x + pad, L.y + pad, fam, effWeight(L), L.italic,
     L.color || '#111', L.lh || 1.25, esc, opts).svg;
   return box + text;
 }
@@ -201,7 +202,7 @@ function layerToSVG(L, dpi) {
       const box = L.boxed
         ? `<rect x="${fmt(L.x - sizeMm * 0.22)}" y="${fmt(L.y - sizeMm * 0.22)}" width="${fmt(L.w + sizeMm * 0.44)}" height="${fmt(L.h + sizeMm * 0.3)}" fill="${L.boxColor || '#fff'}"/>`
         : '';
-      const t = richToSVG(L.text || 'a', sizeMm, L.x, L.y, 'Helvetica, Arial, sans-serif', !!L.bold, false, L.color || '#111', 1.15, esc).svg;
+      const t = richToSVG(L.text || 'a', sizeMm, L.x, L.y, fontStack(L.family || 'Helvetica Neue'), effWeight(L) || 700, false, L.color || '#111', 1.15, esc).svg;
       return `<g${opacityAttr(L)}${blendAttr(L)}>${box}${t}</g>`;
     }
     case 'scalebar': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgScaleBar(L)}</g>`;

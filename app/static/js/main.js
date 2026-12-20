@@ -13,6 +13,7 @@ import {
 import { renderInspector, renderLayers, wireLayerPanel, refreshLive } from './inspector.js';
 import { buildSVG, exportFigure, exportDimensions } from './export.js';
 import { openSymbols, openIcons, wireSymbols, importSvgFromFile } from './symbols.js';
+import { loadFonts, wireFontPicker, fonts as fontLib } from './fonts.js';
 import * as io from './io.js';
 
 const BUILD = '0.1.0';
@@ -29,7 +30,9 @@ async function boot() {
   state.doc = newDoc();
   window.__FL_BUILD = BUILD;
 
+  await loadFonts();
   attachCanvas($('#cv'));
+  wireFontPicker();
   wireTopbar();
   wireTools();
   wireLayerPanel();
@@ -56,7 +59,7 @@ async function boot() {
     state, ui, draw, fitPage, setZoom, setTool, enterCrop, applyCrop, cancelCrop,
     renderToCanvas, buildSVG, exportFigure, serializeDoc, renderInspector, renderLayers,
     placeImageAsset, openImagePaths, loadBlob, saveProject, scalePxPerMm, docToScreen,
-    registerAsset, select, findLayer, updateZoomLabel,
+    registerAsset, select, findLayer, updateZoomLabel, fonts: fontLib,
   };
   document.body.dataset.ready = '1';
 }

@@ -29,11 +29,10 @@ export const MACROS = {
 };
 
 let mctx = null;
-function measureEm(str, family, bold, italic) {
+function measureEm(str, family, weight, italic) {
   if (!mctx) mctx = document.createElement('canvas').getContext('2d');
   const style = italic ? 'italic ' : 'normal ';
-  const weight = bold ? '700 ' : '400 ';
-  mctx.font = `${style}${weight}100px ${family}`;
+  mctx.font = `${style}${weight || 400} 100px ${family}`;
   return mctx.measureText(str).width / 100;
 }
 
@@ -113,7 +112,7 @@ export function parseRich(text) {
  * Lay out parsed atoms in em units.
  * @returns {{lines: Array, w: number, h: number, lineH: number}}
  */
-export function layoutRich(text, family, bold, italic, lh = 1.25) {
+export function layoutRich(text, family, weight, italic, lh = 1.25) {
   const parsed = parseRich(text);
   const out = [];
   const lineH = lh;
@@ -123,8 +122,8 @@ export function layoutRich(text, family, bold, italic, lh = 1.25) {
     const items = [];
     for (const a of atoms) {
       if (a.kind === 'frac') {
-        const nw = measureEm(a.num, family, bold, italic) * SCRIPT;
-        const dw = measureEm(a.den, family, bold, italic) * SCRIPT;
+        const nw = measureEm(a.num, family, weight, italic) * SCRIPT;
+        const dw = measureEm(a.den, family, weight, italic) * SCRIPT;
         const w = Math.max(nw, dw) + 0.10;
         items.push({
           kind: 'frac', x, w, num: a.num, den: a.den,
@@ -137,7 +136,7 @@ export function layoutRich(text, family, bold, italic, lh = 1.25) {
       } else {
         const scale = a.script ? SCRIPT : 1;
         const shift = a.script > 0 ? SUP_SHIFT : a.script < 0 ? SUB_SHIFT : 0;
-        const w = measureEm(a.str, family, bold, italic) * scale;
+        const w = measureEm(a.str, family, weight, italic) * scale;
         items.push({ kind: 'text', x, w, str: a.str, scale, shift });
         if (a.script > 0) above = Math.max(above, 0.52);
         if (a.script < 0) below = Math.max(below, 0.22);
@@ -154,10 +153,10 @@ export function layoutRich(text, family, bold, italic, lh = 1.25) {
 }
 
 /** Draw at the layer's origin, in millimetres, using the canvas. */
-export function drawRich(ctx, text, sizeMm, family, bold, italic, color, lh = 1.25, opts = null) {
-  const lay = layoutRich(text, family, bold, italic, lh);
+export function drawRich(ctx, text, sizeMm, family, weight, italic, color, lh = 1.25, opts = null) {
+  const lay = layoutRich(text, family, weight, italic, lh);
   const style = italic ? 'italic ' : 'normal ';
-  const weight = bold ? '700 ' : '400 ';
+  const wt = `${weight || 400} `;
   const outline = opts && opts.stroke ? opts.stroke : null;
   ctx.save();
   ctx.textAlign = 'left';
@@ -176,10 +175,10 @@ export function drawRich(ctx, text, sizeMm, family, bold, italic, color, lh = 1.
     const baseY = (line.y + (line.base || 0.8)) * sizeMm;   // baseline inside the line box
     for (const it of line.items) {
       if (it.kind === 'text') {
-        ctx.font = `${style}${weight}${(sizeMm * it.scale).toFixed(3)}px ${family}`;
+        ctx.font = `${style}${wt}${(sizeMm * it.scale).toFixed(3)}px ${family}`;
         put(it.str, it.x * sizeMm, baseY + it.shift * sizeMm, sizeMm * it.scale);
       } else {
-        ctx.font = `${style}${weight}${(sizeMm * SCRIPT).toFixed(3)}px ${family}`;
+        ctx.font = `${style}${wt}${(sizeMm * SCRIPT).toFixed(3)}px ${family}`;
         put(it.num, it.numX * sizeMm, baseY - 0.30 * sizeMm, sizeMm * SCRIPT);
         put(it.den, it.denX * sizeMm, baseY + 0.52 * sizeMm, sizeMm * SCRIPT);
         ctx.strokeStyle = color;
@@ -196,10 +195,10 @@ export function drawRich(ctx, text, sizeMm, family, bold, italic, color, lh = 1.
 }
 
 /** SVG fragments for the same layout, positioned at x0/y0 (mm). */
-export function richToSVG(text, sizeMm, x0, y0, family, bold, italic, color, lh = 1.25, esc, opts = null) {
-  const lay = layoutRich(text, family, bold, italic, lh);
+export function richToSVG(text, sizeMm, x0, y0, family, weight, italic, color, lh = 1.25, esc, opts = null) {
+  const lay = layoutRich(text, family, weight, italic, lh);
   const fam = (family || 'Helvetica').replace(/"/g, "'");
-  const weight = bold ? ' font-weight="700"' : '';
+  const weightAttr = ` font-weight="${weight || 400}"`;
   const style = italic ? ' font-style="italic"' : '';
   const outline = opts && opts.stroke
     ? ` stroke="${opts.stroke.color}" stroke-width="${fmt(opts.stroke.w)}" paint-order="stroke" stroke-linejoin="round"`
@@ -210,13 +209,13 @@ export function richToSVG(text, sizeMm, x0, y0, family, bold, italic, color, lh 
     for (const it of line.items) {
       if (it.kind === 'text') {
         parts.push(`<text x="${fmt(x0 + it.x * sizeMm)}" y="${fmt(baseY + it.shift * sizeMm)}" ` +
-          `font-family="${esc(fam)}" font-size="${fmt(sizeMm * it.scale)}"${weight}${style} ` +
+          `font-family="${esc(fam)}" font-size="${fmt(sizeMm * it.scale)}"${weightAttr}${style} ` +
           `fill="${color}"${outline}>${esc(it.str)}</text>`);
       } else {
         parts.push(`<text x="${fmt(x0 + it.numX * sizeMm)}" y="${fmt(baseY - 0.30 * sizeMm)}" ` +
-          `font-family="${esc(fam)}" font-size="${fmt(sizeMm * SCRIPT)}"${weight}${style} fill="${color}"${outline}>${esc(it.num)}</text>`);
+          `font-family="${esc(fam)}" font-size="${fmt(sizeMm * SCRIPT)}"${weightAttr}${style} fill="${color}"${outline}>${esc(it.num)}</text>`);
         parts.push(`<text x="${fmt(x0 + it.denX * sizeMm)}" y="${fmt(baseY + 0.52 * sizeMm)}" ` +
-          `font-family="${esc(fam)}" font-size="${fmt(sizeMm * SCRIPT)}"${weight}${style} fill="${color}"${outline}>${esc(it.den)}</text>`);
+          `font-family="${esc(fam)}" font-size="${fmt(sizeMm * SCRIPT)}"${weightAttr}${style} fill="${color}"${outline}>${esc(it.den)}</text>`);
         parts.push(`<line x1="${fmt(x0 + (it.x + 0.02) * sizeMm)}" y1="${fmt(baseY + 0.10 * sizeMm)}" ` +
           `x2="${fmt(x0 + (it.x + it.w - 0.02) * sizeMm)}" y2="${fmt(baseY + 0.10 * sizeMm)}" ` +
           `stroke="${color}" stroke-width="${fmt(Math.max(0.02, sizeMm * 0.05))}"/>`);

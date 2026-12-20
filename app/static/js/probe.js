@@ -8,6 +8,7 @@ import { draw, docToScreen, renderToCanvas, scalePxPerMm, syncTextMetrics, headG
 import { fitPage, enterCrop, applyCrop, setTool } from './interact.js';
 import { buildSVG } from './export.js';
 import { buildPDF } from './pdf.js';
+import { fonts as fontLib, weightsFor, standardPdfFamily } from './fonts.js';
 import { insertSymbol, placeSvg } from './symbols.js';
 
 const results = [];
@@ -414,6 +415,47 @@ export async function run() {
 
   const svgBox = buildSVG(300, false);
   check('R4 svg export carries the outline stroke', /paint-order="stroke"/.test(svgBox), { found: /paint-order="stroke"/.test(svgBox) });
+
+  // ---------------------------------------------------------------- S. fonts
+  check('S1 font manifest loaded', fontLib.families.length > 50, { families: fontLib.families.length });
+  const montserrat = fontLib.byName.get('Montserrat');
+  check('S2 Montserrat is available with its weights', !!montserrat && weightsFor('Montserrat').length >= 8,
+    montserrat ? { weights: weightsFor('Montserrat') } : { found: false });
+
+  // the canvas must actually resolve the family (not silently fall back)
+  const ctxM = document.createElement('canvas').getContext('2d');
+  const wide = (fontCss, str) => { ctxM.font = fontCss; return ctxM.measureText(str).width; };
+  const helv = wide('400 40px "Helvetica Neue"', 'Montserrat Rq');
+  const mont = wide('400 40px "Montserrat"', 'Montserrat Rq');
+  const montBlack = wide('900 40px "Montserrat"', 'Montserrat Rq');
+  check('S3 Montserrat renders with its own metrics', Math.abs(mont - helv) > 1,
+    { helvetica: +helv.toFixed(1), montserrat: +mont.toFixed(1) });
+  check('S4 weight changes the advance width', montBlack > mont + 1,
+    { w400: +mont.toFixed(1), w900: +montBlack.toFixed(1) });
+
+  // a text layer in Montserrat: layer metrics follow the family, and the PDF must NOT claim
+  // Helvetica for it (it rasterises instead)
+  state.doc.layers = [];
+  const MF = (await import('/static/js/model.js')).layerDefaults('text', {
+    text: 'Montserrat 900', x: 10, y: 10, sizePt: 12, family: 'Montserrat', weight: 900,
+  });
+  syncTextMetrics(MF);
+  state.doc.layers.push(MF);
+  const wideLayer = MF.w;
+  MF.family = 'Helvetica Neue'; MF.weight = 400;
+  syncTextMetrics(MF);
+  check('S5 layer box follows the chosen family', Math.abs(wideLayer - MF.w) > 0.3,
+    { montserrat: +wideLayer.toFixed(2), helvetica: +MF.w.toFixed(2) });
+
+  MF.family = 'Montserrat'; MF.weight = 900; syncTextMetrics(MF);
+  const pdfMont = await buildPDF({ dpi: 150 });
+  check('S6 PDF rasterises a non-standard family instead of substituting one',
+    pdfMont.rasterized.length === 1, { rasterized: pdfMont.rasterized });
+  check('S7 standard families still map to PDF vector fonts',
+    standardPdfFamily('Helvetica Neue', 400, false) === 'Helvetica' &&
+    standardPdfFamily('Montserrat', 400, false) === null &&
+    standardPdfFamily('Georgia', 700, false) === 'Times-Bold',
+    { helvetica: standardPdfFamily('Helvetica Neue', 400, false), montserrat: standardPdfFamily('Montserrat', 400, false) });
 
   return { results, passed: results.filter(r => r.pass).length, total: results.length };
 }

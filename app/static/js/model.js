@@ -6,11 +6,18 @@ export const PT_TO_MM = 25.4 / 72;       // 1 pt in mm
 export const MM_TO_PT = 72 / 25.4;
 
 export const FONTS = [
-  { id: 'Helvetica, "Helvetica Neue", Arial, sans-serif', label: 'Helvetica' },
-  { id: 'Georgia, "Times New Roman", serif', label: 'Georgia' },
-  { id: '"Times New Roman", Times, serif', label: 'Times' },
-  { id: '"SF Mono", Menlo, Consolas, monospace', label: 'Mono' },
+  { id: 'Helvetica Neue', label: 'Helvetica Neue' },
+  { id: 'Georgia', label: 'Georgia' },
+  { id: 'Times New Roman', label: 'Times' },
+  { id: 'Menlo', label: 'Menlo' },
+  { id: 'Montserrat', label: 'Montserrat' },
 ];
+
+// effective numeric weight of a text/label layer (legacy layers only have `bold`)
+export function effWeight(L) {
+  if (typeof L.weight === 'number' && L.weight > 0) return L.weight;
+  return L.bold ? 700 : 400;
+}
 
 export const BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'soft-light', 'difference', 'exclusion', 'luminosity'];
 export const HEAD_STYLES = [
@@ -61,15 +68,15 @@ export function layerDefaults(type, extra = {}) {
     line: { name: 'Line', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'none', head: 2.2, headStyle: 'triangle', curve: 0 },
     arrow: { name: 'Arrow', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'end', head: 2.2, headStyle: 'triangle', curve: 0 },
     text: {
-      name: 'Text', text: 'Text', sizePt: 8, family: FONTS[0].id, bold: false, italic: false,
-      color: '#111318', align: 'left', lh: 1.25,
+      name: 'Text', text: 'Text', sizePt: 8, family: 'Helvetica Neue', bold: false, italic: false,
+      weight: 400, color: '#111318', align: 'left', lh: 1.25,
       // glyph outline
       outlineOn: false, outline: '#ffffff', outlineW: 0.25,
       // text box behind the glyphs
       boxOn: false, boxShape: 'round', boxFill: '#ffffff', boxFillOn: true,
       boxStroke: '#111318', boxStrokeOn: false, boxStrokeW: 0.3, boxPad: 1.1, boxRadius: 1.2,
     },
-    label: { name: 'Label', text: 'a', sizePt: 12, color: '#111318', bold: true, boxed: false, boxColor: '#ffffff' },
+    label: { name: 'Label', text: 'a', sizePt: 12, family: 'Helvetica Neue', weight: 700, color: '#111318', bold: true, boxed: false, boxColor: '#ffffff' },
     scalebar: { name: 'Scale bar', w: 10, h: 1.1, color: '#111318', label: '5 µm', labelSizePt: 7, ticks: true },
     callout: {
       name: 'Callout', n: 1, shape: 'circle', w: 6, h: 6, fill: '#ffffff', fillOn: true,

@@ -1,9 +1,10 @@
 // Layers panel + property inspector.
 import {
   state, selLayer, select, changed, pushUndo, emit, removeLayer,
-  duplicateLayer, moveLayer, setLayerOrder, PT_TO_MM, MM_TO_PT, FONTS, BLENDS, HEAD_STYLES,
-  addLayer, layerDefaults, arrowPoints, setArrowPoints,
+  duplicateLayer, moveLayer, setLayerOrder, PT_TO_MM, MM_TO_PT, BLENDS, HEAD_STYLES,
+  addLayer, layerDefaults, arrowPoints, setArrowPoints, effWeight,
 } from './model.js';
+import { openFontPicker, weightsFor, splitFamily, fontStack, fonts as fontLib } from './fonts.js';
 import { draw, syncTextMetrics } from './render.js';
 import { enterCrop, applyCrop, cancelCrop, setTool } from './interact.js';
 import { thumbUrl, getAsset, placementSize, retintSvgAsset } from './assets.js';
@@ -358,10 +359,37 @@ export function renderInspector() {
       sub.addEventListener('click', () => { L.text = (L.text || '') + '_{1}'; syncTextMetrics(L); changed(); draw(); emit('selection'); });
       b.append(pair(sup, sub));
       b.append(unitRow('Size', numInput({ value: L.sizePt, step: 0.5, min: 3, max: 96, onInput: v => { L.sizePt = v; syncTextMetrics(L); changed(); } }), 'pt'));
-      b.append(row('Font', selectInput(FONTS.map(f => ({ value: f.id, label: f.label })), L.family, v => { L.family = v; syncTextMetrics(L); changed(); })));
-      b.append(row('Style', seg([{ value: 'regular', label: 'Aa' }, { value: 'bold', label: 'B' }, { value: 'italic', label: 'I' }],
-        L.bold ? 'bold' : L.italic ? 'italic' : 'regular',
-        val => { L.bold = val === 'bold'; L.italic = val === 'italic'; syncTextMetrics(L); changed(); emit('selection'); })));
+
+      // font family: a picker over every installed family, previewed in its own face
+      const famName = L.family ? splitFamily(L.family) : 'Choose…';
+      const fontBtn = h('button', 'btn ghost grow fontbtn', famName);
+      fontBtn.style.fontFamily = fontStack(L.family);
+      fontBtn.style.textAlign = 'left';
+      fontBtn.title = `Change font (${fontLib.families.length} installed families)`;
+      fontBtn.addEventListener('click', () => {
+        openFontPicker(fam => {
+          L.family = fam;
+          const ws = weightsFor(fam);
+          if (!ws.includes(effWeight(L))) L.weight = ws.includes(400) ? 400 : ws[0];
+          L.bold = effWeight(L) >= 600;
+          syncTextMetrics(L);
+          changed(); emit('selection'); renderInspector(); draw();
+        });
+      });
+      b.append(row('Font', fontBtn));
+
+      const ws = weightsFor(L.family);
+      const wNames = { 100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium',
+        600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black' };
+      b.append(row('Weight', selectInput(ws.map(w => ({ value: String(w), label: `${wNames[w] || w} ${w}` })),
+        String(effWeight(L)), v => {
+          L.weight = parseInt(v, 10);
+          L.bold = L.weight >= 600;
+          syncTextMetrics(L); changed(); emit('selection');
+        })));
+      b.append(row('Style', seg([{ value: 'regular', label: 'Aa' }, { value: 'italic', label: 'Italic' }],
+        L.italic ? 'italic' : 'regular',
+        val => { L.italic = val === 'italic'; syncTextMetrics(L); changed(); emit('selection'); })));
       b.append(row('Colour', colorInput(L.color, c => { L.color = c; changed(); })));
       b.append(row('Align', seg([{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }], L.align,
         val => { L.align = val; changed(); emit('selection'); })));

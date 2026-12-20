@@ -1,0 +1,8796 @@
+{
+ "generated_by": "tools/font_manifest.py",
+ "dirs": [
+  "/Users/lucaricci/Library/Fonts",
+  "/Library/Fonts",
+  "/System/Library/Fonts",
+  "/System/Library/Fonts/Supplemental"
+ ],
+ "builtin": [
+  "Helvetica",
+  "Arial",
+  "Times New Roman",
+  "Courier New",
+  "Georgia",
+  "Verdana"
+ ],
+ "families": [
+  {
+   "family": "Academy Engraved LET",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Plain",
+     "ps": "AcademyEngravedLetPlain",
+     "path": "/System/Library/Fonts/Supplemental/Academy Engraved LET Fonts.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Al Bayan",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Plain",
+     "ps": "AlBayan",
+     "path": "/System/Library/Fonts/Supplemental/AlBayan.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "AlBayan-Bold",
+     "path": "/System/Library/Fonts/Supplemental/AlBayan.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Al Nile",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AlNile",
+     "path": "/System/Library/Fonts/Supplemental/Al Nile.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "AlNile-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Al Nile.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Al Tarikh",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AlTarikh",
+     "path": "/System/Library/Fonts/Supplemental/Al Tarikh.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "American Typewriter",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "AmericanTypewriter-Light",
+     "path": "/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AmericanTypewriter",
+     "path": "/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Semibold",
+     "ps": "AmericanTypewriter-Semibold",
+     "path": "/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "AmericanTypewriter-Bold",
+     "path": "/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Andale Mono",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AndaleMono",
+     "path": "/System/Library/Fonts/Supplemental/Andale Mono.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Apple SD Gothic Neo",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "Thin",
+     "ps": "AppleSDGothicNeo-Thin",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 10,
+     "ttc": true
+    },
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "UltraLight",
+     "ps": "AppleSDGothicNeo-UltraLight",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 12,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "AppleSDGothicNeo-Light",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AppleSDGothicNeo-Regular",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "AppleSDGothicNeo-Medium",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "SemiBold",
+     "ps": "AppleSDGothicNeo-SemiBold",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "AppleSDGothicNeo-Bold",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "ExtraBold",
+     "ps": "AppleSDGothicNeo-ExtraBold",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 14,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Heavy",
+     "ps": "AppleSDGothicNeo-Heavy",
+     "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+     "face": 16,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "italic": false
+  },
+  {
+   "family": "AppleGothic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AppleGothic",
+     "path": "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "AppleMyungjo",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AppleMyungjo",
+     "path": "/System/Library/Fonts/Supplemental/AppleMyungjo.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Arial",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ArialMT",
+     "path": "/System/Library/Fonts/Supplemental/Arial.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Arial-BoldMT",
+     "path": "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Arial-Black",
+     "path": "/System/Library/Fonts/Supplemental/Arial Black.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Arial-ItalicMT",
+     "path": "/System/Library/Fonts/Supplemental/Arial Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Arial-BoldItalicMT",
+     "path": "/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "Arial Hebrew",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "ArialHebrew-Light",
+     "path": "/System/Library/Fonts/ArialHB.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ArialHebrew",
+     "path": "/System/Library/Fonts/ArialHB.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ArialHebrew-Bold",
+     "path": "/System/Library/Fonts/ArialHB.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Arial Hebrew Scholar",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "ArialHebrewScholar-Light",
+     "path": "/System/Library/Fonts/ArialHB.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ArialHebrewScholar",
+     "path": "/System/Library/Fonts/ArialHB.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ArialHebrewScholar-Bold",
+     "path": "/System/Library/Fonts/ArialHB.ttc",
+     "face": 7,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Arial Narrow",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ArialNarrow",
+     "path": "/System/Library/Fonts/Supplemental/Arial Narrow.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ArialNarrow-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Arial Narrow Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "ArialNarrow-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Arial Narrow Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "ArialNarrow-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Arial Narrow Bold Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Arial Rounded MT",
+   "faces": [
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ArialRoundedMTBold",
+     "path": "/System/Library/Fonts/Supplemental/Arial Rounded Bold.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Arial Unicode MS",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ArialUnicodeMS",
+     "path": "/Library/Fonts/Arial Unicode.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Artifakt Element",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ArtifaktElement-Regular",
+     "path": "/Library/Fonts/Artifakt Element Regular.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ArtifaktElement-Bold",
+     "path": "/Library/Fonts/Artifakt Element Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "ArtifaktElement-Italic",
+     "path": "/Library/Fonts/Artifakt Element Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "ArtifaktElement-BoldItalic",
+     "path": "/Library/Fonts/Artifakt Element Bold Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Athelas",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Athelas-Regular",
+     "path": "/System/Library/Fonts/Supplemental/Athelas.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Athelas-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Athelas.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Athelas-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Athelas.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Athelas-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Athelas.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Avenir",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Avenir-Light",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Avenir-Book",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Avenir-Medium",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Avenir-Black",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": true,
+     "style": "Oblique",
+     "ps": "Avenir-LightOblique",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Oblique",
+     "ps": "Avenir-BookOblique",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": true,
+     "style": "Oblique",
+     "ps": "Avenir-MediumOblique",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 9,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": true,
+     "style": "Oblique",
+     "ps": "Avenir-HeavyOblique",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 5,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    500,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "Avenir Black Oblique",
+   "faces": [
+    {
+     "weight": 800,
+     "italic": true,
+     "style": "Regular",
+     "ps": "Avenir-BlackOblique",
+     "path": "/System/Library/Fonts/Avenir.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [],
+   "italic": true
+  },
+  {
+   "family": "Avenir Next",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNext-Regular",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNext-Medium",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "AvenirNext-Bold",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNext-Heavy",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "AvenirNext-Italic",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "AvenirNext-BoldItalic",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": true,
+     "style": "Italic",
+     "ps": "AvenirNext-HeavyItalic",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 9,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    500,
+    700,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "Avenir Next Condensed",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNextCondensed-Regular",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNextCondensed-Medium",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "AvenirNextCondensed-Bold",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNextCondensed-Heavy",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "AvenirNextCondensed-Italic",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "AvenirNextCondensed-BoldItalic",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    500,
+    700,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "Avenir Next Condensed Demi",
+   "faces": [
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNextCondensed-DemiBold",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Italic",
+     "ps": "AvenirNextCondensed-DemiBoldItalic",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Avenir Next Condensed Ultra",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNextCondensed-UltraLight",
+     "path": "/System/Library/Fonts/Avenir Next Condensed.ttc",
+     "face": 10,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": false
+  },
+  {
+   "family": "Avenir Next Demi",
+   "faces": [
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNext-DemiBold",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Avenir Next Ultra",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "AvenirNext-UltraLight",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 10,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": true,
+     "style": "Italic",
+     "ps": "AvenirNext-UltraLightItalic",
+     "path": "/System/Library/Fonts/Avenir Next.ttc",
+     "face": 11,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": true
+  },
+  {
+   "family": "Ayuthaya",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Ayuthaya",
+     "path": "/System/Library/Fonts/Supplemental/Ayuthaya.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Baghdad",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Baghdad",
+     "path": "/System/Library/Fonts/Supplemental/Baghdad.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Bangla MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "BanglaMN",
+     "path": "/System/Library/Fonts/Supplemental/Bangla MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Bangla Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "BanglaSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Bangla Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "BanglaSangamMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Bangla Sangam MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Baskerville",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Baskerville",
+     "path": "/System/Library/Fonts/Supplemental/Baskerville.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "SemiBold",
+     "ps": "Baskerville-SemiBold",
+     "path": "/System/Library/Fonts/Supplemental/Baskerville.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Baskerville-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Baskerville.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Baskerville-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Baskerville.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": true,
+     "style": "SemiBold Italic",
+     "ps": "Baskerville-SemiBoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Baskerville.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Baskerville-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Baskerville.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    600,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Beirut",
+   "faces": [
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Beirut",
+     "path": "/System/Library/Fonts/Supplemental/Beirut.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Big Caslon",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "BigCaslon-Medium",
+     "path": "/System/Library/Fonts/Supplemental/BigCaslon.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    500
+   ],
+   "italic": false
+  },
+  {
+   "family": "Bodoni 72",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Book",
+     "ps": "BodoniSvtyTwoITCTT-Book",
+     "path": "/System/Library/Fonts/Supplemental/Bodoni 72.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "BodoniSvtyTwoITCTT-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Bodoni 72.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Book Italic",
+     "ps": "BodoniSvtyTwoITCTT-BookIta",
+     "path": "/System/Library/Fonts/Supplemental/Bodoni 72.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Bodoni 72 Oldstyle",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Book",
+     "ps": "BodoniSvtyTwoOSITCTT-Book",
+     "path": "/System/Library/Fonts/Supplemental/Bodoni 72 OS.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "BodoniSvtyTwoOSITCTT-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Bodoni 72 OS.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Book Italic",
+     "ps": "BodoniSvtyTwoOSITCTT-BookIt",
+     "path": "/System/Library/Fonts/Supplemental/Bodoni 72 OS.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Bodoni 72 Smallcaps",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Book",
+     "ps": "BodoniSvtyTwoSCITCTT-Book",
+     "path": "/System/Library/Fonts/Supplemental/Bodoni 72 Smallcaps Book.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Bradley Hand",
+   "faces": [
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "BradleyHandITCTT-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Bradley Hand Bold.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Brush Script MT",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "BrushScriptMT",
+     "path": "/System/Library/Fonts/Supplemental/Brush Script.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [],
+   "italic": true
+  },
+  {
+   "family": "Chalkboard",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Chalkboard",
+     "path": "/System/Library/Fonts/Supplemental/Chalkboard.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Chalkboard-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Chalkboard.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Chalkboard SE",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Light",
+     "ps": "ChalkboardSE-Light",
+     "path": "/System/Library/Fonts/Supplemental/ChalkboardSE.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ChalkboardSE-Bold",
+     "path": "/System/Library/Fonts/Supplemental/ChalkboardSE.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Chalkduster",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Chalkduster",
+     "path": "/System/Library/Fonts/Supplemental/Chalkduster.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Charter",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Roman",
+     "ps": "Charter-Roman",
+     "path": "/System/Library/Fonts/Supplemental/Charter.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Charter-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Charter.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Charter-Black",
+     "path": "/System/Library/Fonts/Supplemental/Charter.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Charter-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Charter.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Charter-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Charter.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Charter-BlackItalic",
+     "path": "/System/Library/Fonts/Supplemental/Charter.ttc",
+     "face": 4,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "Cochin",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Cochin",
+     "path": "/System/Library/Fonts/Supplemental/Cochin.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Cochin-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Cochin.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Cochin-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Cochin.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Cochin-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Cochin.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    500,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Comic Sans MS",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ComicSansMS",
+     "path": "/System/Library/Fonts/Supplemental/Comic Sans MS.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ComicSansMS-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Comic Sans MS Bold.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Copperplate",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "Copperplate-Light",
+     "path": "/System/Library/Fonts/Supplemental/Copperplate.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Copperplate",
+     "path": "/System/Library/Fonts/Supplemental/Copperplate.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Copperplate-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Copperplate.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Corsiva Hebrew",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Regular",
+     "ps": "CorsivaHebrew",
+     "path": "/System/Library/Fonts/Supplemental/Corsiva.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [],
+   "italic": true
+  },
+  {
+   "family": "Courier",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Courier",
+     "path": "/System/Library/Fonts/Courier.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Oblique",
+     "ps": "Courier-Oblique",
+     "path": "/System/Library/Fonts/Courier.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": true
+  },
+  {
+   "family": "Courier New",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "CourierNewPSMT",
+     "path": "/System/Library/Fonts/Supplemental/Courier New.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "CourierNewPS-BoldMT",
+     "path": "/System/Library/Fonts/Supplemental/Courier New Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "CourierNewPS-ItalicMT",
+     "path": "/System/Library/Fonts/Supplemental/Courier New Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "CourierNewPS-BoldItalicMT",
+     "path": "/System/Library/Fonts/Supplemental/Courier New Bold Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Damascus",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Damascus",
+     "path": "/System/Library/Fonts/Supplemental/Damascus.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Light",
+     "ps": "DamascusLight",
+     "path": "/System/Library/Fonts/Supplemental/Damascus.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Semi Bold",
+     "ps": "DamascusSemiBold",
+     "path": "/System/Library/Fonts/Supplemental/Damascus.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "DamascusBold",
+     "path": "/System/Library/Fonts/Supplemental/Damascus.ttc",
+     "face": 6,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    500,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Devanagari MT",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "DevanagariMT",
+     "path": "/System/Library/Fonts/Supplemental/DevanagariMT.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "DevanagariMT-Bold",
+     "path": "/System/Library/Fonts/Supplemental/DevanagariMT.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Devanagari Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "DevanagariSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "DevanagariSangamMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Didot",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Didot",
+     "path": "/System/Library/Fonts/Supplemental/Didot.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Didot-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Didot.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Didot-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Didot.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "DIN Alternate",
+   "faces": [
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "DINAlternate-Bold",
+     "path": "/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "DIN Condensed",
+   "faces": [
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "DINCondensed-Bold",
+     "path": "/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Diwan Thuluth",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "DiwanThuluth",
+     "path": "/System/Library/Fonts/Supplemental/Diwan Thuluth.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Euphemia UCAS",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "EuphemiaUCAS",
+     "path": "/System/Library/Fonts/Supplemental/EuphemiaCAS.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "EuphemiaUCAS-Bold",
+     "path": "/System/Library/Fonts/Supplemental/EuphemiaCAS.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "EuphemiaUCAS-Italic",
+     "path": "/System/Library/Fonts/Supplemental/EuphemiaCAS.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Farah",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Farah",
+     "path": "/System/Library/Fonts/Supplemental/Farah.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Farisi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Farisi",
+     "path": "/System/Library/Fonts/Supplemental/Farisi.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Futura",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "Futura-Medium",
+     "path": "/System/Library/Fonts/Supplemental/Futura.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Futura-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Futura.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Condensed ExtraBold",
+     "ps": "Futura-CondensedExtraBold",
+     "path": "/System/Library/Fonts/Supplemental/Futura.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": true,
+     "style": "Medium Italic",
+     "ps": "Futura-MediumItalic",
+     "path": "/System/Library/Fonts/Supplemental/Futura.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    500,
+    700,
+    800
+   ],
+   "italic": true
+  },
+  {
+   "family": "Galvji",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Galvji",
+     "path": "/System/Library/Fonts/Supplemental/Galvji.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Galvji-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Galvji.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Oblique",
+     "ps": "Galvji-Oblique",
+     "path": "/System/Library/Fonts/Supplemental/Galvji.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Oblique",
+     "ps": "Galvji-BoldOblique",
+     "path": "/System/Library/Fonts/Supplemental/Galvji.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "GB18030 Bitmap",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GB18030Bitmap",
+     "path": "/System/Library/Fonts/Supplemental/NISC18030.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Geeza Pro",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GeezaPro",
+     "path": "/System/Library/Fonts/GeezaPro.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "GeezaPro-Bold",
+     "path": "/System/Library/Fonts/GeezaPro.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Geneva",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Geneva",
+     "path": "/System/Library/Fonts/Geneva.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Georgia",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Georgia",
+     "path": "/System/Library/Fonts/Supplemental/Georgia.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Georgia-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Georgia-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Georgia Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Georgia-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Georgia Bold Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Gill Sans",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "GillSans-Light",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GillSans",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "SemiBold",
+     "ps": "GillSans-SemiBold",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "GillSans-Bold",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 1000,
+     "italic": false,
+     "style": "UltraBold",
+     "ps": "GillSans-UltraBold",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": true,
+     "style": "Light Italic",
+     "ps": "GillSans-LightItalic",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "GillSans-Italic",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": true,
+     "style": "SemiBold Italic",
+     "ps": "GillSans-SemiBoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "GillSans-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/GillSans.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    600,
+    700,
+    1000
+   ],
+   "italic": true
+  },
+  {
+   "family": "Grantha Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GranthaSangamMN-Regular",
+     "path": "/System/Library/Fonts/Supplemental/Tamil Sangam MN.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GranthaSangamMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Tamil Sangam MN.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Gujarati MT",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GujaratiMT",
+     "path": "/System/Library/Fonts/Supplemental/GujaratiMT.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "GujaratiMT-Bold",
+     "path": "/System/Library/Fonts/Supplemental/GujaratiMT.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Gujarati Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GujaratiSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Gujarati Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "GujaratiSangamMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Gujarati Sangam MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Gurmukhi MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GurmukhiMN",
+     "path": "/System/Library/Fonts/Supplemental/Gurmukhi MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "GurmukhiMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Gurmukhi MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Gurmukhi MT",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MonotypeGurmukhi",
+     "path": "/System/Library/Fonts/Supplemental/Gurmukhi.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    500
+   ],
+   "italic": false
+  },
+  {
+   "family": "Gurmukhi Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "GurmukhiSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Gurmukhi Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "GurmukhiSangamMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Gurmukhi Sangam MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Helvetica",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "Helvetica-Light",
+     "path": "/System/Library/Fonts/Helvetica.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Helvetica",
+     "path": "/System/Library/Fonts/Helvetica.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Helvetica-Bold",
+     "path": "/System/Library/Fonts/Helvetica.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Oblique",
+     "ps": "Helvetica-Oblique",
+     "path": "/System/Library/Fonts/Helvetica.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Oblique",
+     "ps": "Helvetica-BoldOblique",
+     "path": "/System/Library/Fonts/Helvetica.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Helvetica Neue",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "UltraLight",
+     "ps": "HelveticaNeue-UltraLight",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Thin",
+     "ps": "HelveticaNeue-Thin",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 12,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "HelveticaNeue-Light",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HelveticaNeue",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "HelveticaNeue-Medium",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 10,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "HelveticaNeue-Bold",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Condensed Black",
+     "ps": "HelveticaNeue-CondensedBlack",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 9,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": true,
+     "style": "Light Italic",
+     "ps": "HelveticaNeue-LightItalic",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "HelveticaNeue-Italic",
+     "path": "/System/Library/Fonts/HelveticaNeue.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    700,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "Herculanum",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Herculanum",
+     "path": "/System/Library/Fonts/Supplemental/Herculanum.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Kaku Gothic Pro W3",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraKakuPro-W3",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W3.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Kaku Gothic Pro W6",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraKakuPro-W6",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W6.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Kaku Gothic ProN W3",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraKakuProN-W3",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W3.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Kaku Gothic ProN W6",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraKakuProN-W6",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W6.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Kaku Gothic Std W8",
+   "faces": [
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraKakuStd-W8",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W8.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    800
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Kaku Gothic StdN W8",
+   "faces": [
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraKakuStdN-W8",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W8.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    800
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Maru Gothic Pro W4",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraMaruPro-W4",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u4e38\u30b3\u3099 ProN W4.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Maru Gothic ProN W4",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraMaruProN-W4",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u4e38\u30b3\u3099 ProN W4.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Mincho Pro W3",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraMinPro-W3",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u660e\u671d ProN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Mincho Pro W6",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraMinPro-W6",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u660e\u671d ProN.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Mincho ProN W3",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraMinProN-W3",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u660e\u671d ProN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Mincho ProN W6",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraMinProN-W6",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u660e\u671d ProN.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans GB W3",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSansGB-W3",
+     "path": "/System/Library/Fonts/Hiragino Sans GB.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans GB W6",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Bold",
+     "ps": "HiraginoSansGB-W6",
+     "path": "/System/Library/Fonts/Hiragino Sans GB.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W0",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W0",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W0.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    100
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W1",
+   "faces": [
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W1",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W1.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    200
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W2",
+   "faces": [
+    {
+     "weight": 250,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W2",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W2.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    250
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W3",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W3",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W3.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W4",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W4",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W4.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W5",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W5",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W5.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    500
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W6",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W6",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W6.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W7",
+   "faces": [
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W7",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W7.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W8",
+   "faces": [
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W8",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W8.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    800
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hiragino Sans W9",
+   "faces": [
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HiraginoSans-W9",
+     "path": "/System/Library/Fonts/\u30d2\u30e9\u30ad\u3099\u30ce\u89d2\u30b3\u3099\u30b7\u30c3\u30af W9.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    900
+   ],
+   "italic": false
+  },
+  {
+   "family": "Hoefler Text",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "HoeflerText-Regular",
+     "path": "/System/Library/Fonts/Supplemental/Hoefler Text.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Black",
+     "ps": "HoeflerText-Black",
+     "path": "/System/Library/Fonts/Supplemental/Hoefler Text.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "HoeflerText-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Hoefler Text.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Black Italic",
+     "ps": "HoeflerText-BlackItalic",
+     "path": "/System/Library/Fonts/Supplemental/Hoefler Text.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Impact",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Impact",
+     "path": "/System/Library/Fonts/Supplemental/Impact.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "InaiMathi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "InaiMathi",
+     "path": "/System/Library/Fonts/Supplemental/InaiMathi-MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "InaiMathi-Bold",
+     "path": "/System/Library/Fonts/Supplemental/InaiMathi-MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Iowan Old Style",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Roman",
+     "ps": "IowanOldStyle-Roman",
+     "path": "/System/Library/Fonts/Supplemental/Iowan Old Style.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "IowanOldStyle-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Iowan Old Style.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "IowanOldStyle-Black",
+     "path": "/System/Library/Fonts/Supplemental/Iowan Old Style.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "IowanOldStyle-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Iowan Old Style.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "IowanOldStyle-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Iowan Old Style.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": true,
+     "style": "Italic",
+     "ps": "IowanOldStyle-BlackItalic",
+     "path": "/System/Library/Fonts/Supplemental/Iowan Old Style.ttc",
+     "face": 5,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "ITF Devanagari",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "ITFDevanagari-Light",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Book",
+     "ps": "ITFDevanagari-Book",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "ITFDevanagari-Medium",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Demi",
+     "ps": "ITFDevanagari-Demi",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ITFDevanagari-Bold",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "ITF Devanagari Marathi",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "ITFDevanagariMarathi-Light",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Book",
+     "ps": "ITFDevanagariMarathi-Book",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "ITFDevanagariMarathi-Medium",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 9,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Demi",
+     "ps": "ITFDevanagariMarathi-Demi",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ITFDevanagariMarathi-Bold",
+     "path": "/System/Library/Fonts/Supplemental/ITFDevanagari.ttc",
+     "face": 6,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kailasa",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Kailasa",
+     "path": "/System/Library/Fonts/Supplemental/Kailasa.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kannada MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KannadaMN",
+     "path": "/System/Library/Fonts/Supplemental/Kannada MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "KannadaMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Kannada MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kannada Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KannadaSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Kannada Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kefa III",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KefaIII-Regular",
+     "path": "/System/Library/Fonts/Supplemental/KefaIII.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Khmer MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KhmerMN",
+     "path": "/System/Library/Fonts/Supplemental/Khmer MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Khmer Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KhmerSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Khmer Sangam MN.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kohinoor Bangla",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "KohinoorBangla-Light",
+     "path": "/System/Library/Fonts/KohinoorBangla.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KohinoorBangla-Regular",
+     "path": "/System/Library/Fonts/KohinoorBangla.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "KohinoorBangla-Medium",
+     "path": "/System/Library/Fonts/KohinoorBangla.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Semibold",
+     "ps": "KohinoorBangla-Semibold",
+     "path": "/System/Library/Fonts/KohinoorBangla.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "KohinoorBangla-Bold",
+     "path": "/System/Library/Fonts/KohinoorBangla.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kohinoor Devanagari",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "KohinoorDevanagari-Light",
+     "path": "/System/Library/Fonts/Kohinoor.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KohinoorDevanagari-Regular",
+     "path": "/System/Library/Fonts/Kohinoor.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "KohinoorDevanagari-Medium",
+     "path": "/System/Library/Fonts/Kohinoor.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Semibold",
+     "ps": "KohinoorDevanagari-Semibold",
+     "path": "/System/Library/Fonts/Kohinoor.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "KohinoorDevanagari-Bold",
+     "path": "/System/Library/Fonts/Kohinoor.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kohinoor Gujarati",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "KohinoorGujarati-Light",
+     "path": "/System/Library/Fonts/KohinoorGujarati.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KohinoorGujarati-Regular",
+     "path": "/System/Library/Fonts/KohinoorGujarati.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "KohinoorGujarati-Medium",
+     "path": "/System/Library/Fonts/KohinoorGujarati.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Semibold",
+     "ps": "KohinoorGujarati-Semibold",
+     "path": "/System/Library/Fonts/KohinoorGujarati.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "KohinoorGujarati-Bold",
+     "path": "/System/Library/Fonts/KohinoorGujarati.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kohinoor Telugu",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "KohinoorTelugu-Light",
+     "path": "/System/Library/Fonts/KohinoorTelugu.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "KohinoorTelugu-Regular",
+     "path": "/System/Library/Fonts/KohinoorTelugu.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "KohinoorTelugu-Medium",
+     "path": "/System/Library/Fonts/KohinoorTelugu.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Semibold",
+     "ps": "KohinoorTelugu-Semibold",
+     "path": "/System/Library/Fonts/KohinoorTelugu.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "KohinoorTelugu-Bold",
+     "path": "/System/Library/Fonts/KohinoorTelugu.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Kokonor",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Kokonor",
+     "path": "/System/Library/Fonts/Supplemental/Kokonor.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Krungthep",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Krungthep",
+     "path": "/System/Library/Fonts/Supplemental/Krungthep.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Lao MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "LaoMN",
+     "path": "/System/Library/Fonts/Supplemental/Lao MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Lao Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "LaoSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Lao Sangam MN.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Lucida Grande",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "LucidaGrande",
+     "path": "/System/Library/Fonts/LucidaGrande.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Bold",
+     "ps": "LucidaGrande-Bold",
+     "path": "/System/Library/Fonts/LucidaGrande.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    500,
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Luminari",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Luminari-Regular",
+     "path": "/System/Library/Fonts/Supplemental/Luminari.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Malayalam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MalayalamMN",
+     "path": "/System/Library/Fonts/Supplemental/Malayalam MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Malayalam Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MalayalamSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Malayalam Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "MalayalamSangamMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Malayalam Sangam MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Marion",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Marion-Regular",
+     "path": "/System/Library/Fonts/Supplemental/Marion.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Marion-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Marion.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Marker Felt",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Thin",
+     "ps": "MarkerFelt-Thin",
+     "path": "/System/Library/Fonts/MarkerFelt.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Wide",
+     "ps": "MarkerFelt-Wide",
+     "path": "/System/Library/Fonts/MarkerFelt.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Menlo",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Menlo-Regular",
+     "path": "/System/Library/Fonts/Menlo.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Menlo-Bold",
+     "path": "/System/Library/Fonts/Menlo.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Menlo-Italic",
+     "path": "/System/Library/Fonts/Menlo.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Menlo-BoldItalic",
+     "path": "/System/Library/Fonts/Menlo.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Microsoft Sans Serif",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MicrosoftSansSerif",
+     "path": "/System/Library/Fonts/Supplemental/Microsoft Sans Serif.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Mishafi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "DiwanMishafi",
+     "path": "/System/Library/Fonts/Supplemental/Mishafi.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Mishafi Gold",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "DiwanMishafiGold",
+     "path": "/System/Library/Fonts/Supplemental/Mishafi Gold.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Monaco",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Monaco",
+     "path": "/System/Library/Fonts/Monaco.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Montserrat",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Montserrat-Thin",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-Thin.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Montserrat-ExtraLight",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-ExtraLight.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Montserrat-Light",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-Light.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Montserrat-Regular",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Montserrat-Medium",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-Medium.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Montserrat-SemiBold",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-SemiBold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Montserrat-Bold",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Montserrat-ExtraBold",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-ExtraBold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Montserrat-Black",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-Black.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 100,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Montserrat-ThinItalic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-ThinItalic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 200,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Montserrat-ExtraLightItalic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-ExtraLightItalic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 300,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Montserrat-LightItalic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-LightItalic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Montserrat-Italic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 500,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Montserrat-MediumItalic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-MediumItalic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 600,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Montserrat-SemiBoldItalic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-SemiBoldItalic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Montserrat-BoldItalic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-BoldItalic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 800,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Montserrat-ExtraBoldItalic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-ExtraBoldItalic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 900,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Montserrat-BlackItalic",
+     "path": "/Users/lucaricci/Library/Fonts/Montserrat-BlackItalic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "Mshtakan",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Mshtakan",
+     "path": "/System/Library/Fonts/Supplemental/Mshtakan.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "MshtakanBold",
+     "path": "/System/Library/Fonts/Supplemental/Mshtakan.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Oblique",
+     "ps": "MshtakanOblique",
+     "path": "/System/Library/Fonts/Supplemental/Mshtakan.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "BoldOblique",
+     "ps": "MshtakanBoldOblique",
+     "path": "/System/Library/Fonts/Supplemental/Mshtakan.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "MuktaMahee",
+   "faces": [
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MuktaMahee-ExtraLight",
+     "path": "/System/Library/Fonts/MuktaMahee.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MuktaMahee-Light",
+     "path": "/System/Library/Fonts/MuktaMahee.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MuktaMahee-Regular",
+     "path": "/System/Library/Fonts/MuktaMahee.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MuktaMahee-Medium",
+     "path": "/System/Library/Fonts/MuktaMahee.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MuktaMahee-SemiBold",
+     "path": "/System/Library/Fonts/MuktaMahee.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MuktaMahee-Bold",
+     "path": "/System/Library/Fonts/MuktaMahee.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MuktaMahee-ExtraBold",
+     "path": "/System/Library/Fonts/MuktaMahee.ttc",
+     "face": 5,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800
+   ],
+   "italic": false
+  },
+  {
+   "family": "Muna",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Muna",
+     "path": "/System/Library/Fonts/Supplemental/Muna.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "MunaBold",
+     "path": "/System/Library/Fonts/Supplemental/Muna.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Black",
+     "ps": "MunaBlack",
+     "path": "/System/Library/Fonts/Supplemental/Muna.ttc",
+     "face": 4,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700,
+    900
+   ],
+   "italic": false
+  },
+  {
+   "family": "Myanmar MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MyanmarMN",
+     "path": "/System/Library/Fonts/Supplemental/Myanmar MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Myanmar Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "MyanmarSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Myanmar Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Nadeem",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Nadeem",
+     "path": "/System/Library/Fonts/Supplemental/Nadeem.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "New Peninim MT",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NewPeninimMT",
+     "path": "/System/Library/Fonts/Supplemental/NewPeninimMT.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noteworthy",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "Noteworthy-Light",
+     "path": "/System/Library/Fonts/Noteworthy.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Noteworthy-Bold",
+     "path": "/System/Library/Fonts/Noteworthy.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Nastaliq Urdu",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoNastaliqUrdu",
+     "path": "/System/Library/Fonts/NotoNastaliq.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "NotoNastaliqUrdu-Bold",
+     "path": "/System/Library/Fonts/NotoNastaliq.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Adlam",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansAdlam-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansAdlam-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Armenian",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansArmenian-Thin",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansArmenian-Light",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansArmenian-Regular",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "NotoSansArmenian-Bold",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    100,
+    300,
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Armenian Blk",
+   "faces": [
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansArmenian-Black",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    900
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Armenian ExtBd",
+   "faces": [
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansArmenian-ExtraBold",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    800
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Armenian ExtLt",
+   "faces": [
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansArmenian-ExtraLight",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    200
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Armenian Med",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansArmenian-Medium",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 5,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    500
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Armenian SemBd",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansArmenian-SemiBold",
+     "path": "/System/Library/Fonts/NotoSansArmenian.ttc",
+     "face": 7,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Avestan",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansAvestan-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansAvestan-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Bamum",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansBamum-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansBamum-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Bassa Vah",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansBassaVah-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansBassaVah-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Batak",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansBatak-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansBatak-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Bhaiksuki",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansBhaiksuki-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansBhaiksuki-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Brahmi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansBrahmi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansBrahmi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Buginese",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansBuginese-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansBuginese-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Buhid",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansBuhid-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansBuhid-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans CanAborig",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansCanadianAboriginal-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansCanadianAboriginal-Regular.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Carian",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansCarian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansCarian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans CaucAlban",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansCaucasianAlbanian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansCaucasianAlbanian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Chakma",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansChakma-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansChakma-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Cham",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansCham-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansCham-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Coptic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansCoptic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansCoptic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Cuneiform",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansCuneiform-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansCuneiform-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Cypriot",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansCypriot-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansCypriot-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Duployan",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansDuployan-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansDuployan-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans EgyptHiero",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansEgyptianHieroglyphs-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansEgyptianHieroglyphs-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Elbasan",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansElbasan-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansElbasan-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Glagolitic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansGlagolitic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansGlagolitic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Gothic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansGothic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansGothic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Gunjala Gondi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansGunjalaGondi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansGunjalaGondi-Regular.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans HanifiRohg",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansHanifiRohingya-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansHanifiRohingya-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Hanunoo",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansHanunoo-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansHanunoo-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Hatran",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansHatran-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansHatran-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans ImpAramaic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansImperialAramaic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansImperialAramaic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans InsPahlavi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansInscriptionalPahlavi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansInscriptionalPahlavi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans InsParthi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansInscriptionalParthian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansInscriptionalParthian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Javanese",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansJavanese-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansJavanese-Regular.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Kaithi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKaithi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansKaithi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Kannada",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKannada-Thin",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKannada-ExtraLight",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKannada-Light",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKannada-Regular",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKannada-Medium",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKannada-SemiBold",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "NotoSansKannada-Bold",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKannada-ExtraBold",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKannada-Black",
+     "path": "/System/Library/Fonts/NotoSansKannada.ttc",
+     "face": 8,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Kayah Li",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKayahLi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansKayahLi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Kharoshthi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKharoshthi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansKharoshthi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Khojki",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKhojki-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansKhojki-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Khudawadi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansKhudawadi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansKhudawadi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Lepcha",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansLepcha-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansLepcha-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Limbu",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansLimbu-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansLimbu-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Linear A",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansLinearA-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansLinearA-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Linear B",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansLinearB-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansLinearB-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Lisu",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansLisu-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansLisu-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Lycian",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansLycian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansLycian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Lydian",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansLydian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansLydian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Mahajani",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMahajani-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMahajani-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Mandaic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMandaic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMandaic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Manichaean",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansManichaean-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansManichaean-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Marchen",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMarchen-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMarchen-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Masaram Gondi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMasaramGondi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMasaramGondi-Regular.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans MeeteiMayek",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMeeteiMayek-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMeeteiMayek-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Mende Kikakui",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMendeKikakui-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMendeKikakui-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Meroitic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMeroitic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMeroitic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Miao",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMiao-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMiao-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Modi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansModi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansModi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Mongolian",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMongolian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMongolian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Mro",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMro-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMro-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Multani",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMultani-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansMultani-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Myanmar",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMyanmar-Thin",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMyanmar-Light",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMyanmar-Regular",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "NotoSansMyanmar-Bold",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    100,
+    300,
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Myanmar Blk",
+   "faces": [
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMyanmar-Black",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    900
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Myanmar ExtBd",
+   "faces": [
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMyanmar-ExtraBold",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    800
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Myanmar ExtLt",
+   "faces": [
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMyanmar-ExtraLight",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    200
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Myanmar Med",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMyanmar-Medium",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 5,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    500
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Myanmar SemBd",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansMyanmar-SemiBold",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 7,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Nabataean",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansNabataean-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansNabataean-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Nag Mundari",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansNagMundari-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansNagMundari-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Newa",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansNewa-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansNewa-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans NewTaiLue",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansNewTaiLue-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansNewTaiLue-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans NKo",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansNKo-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansNKo-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Ol Chiki",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOlChiki-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOlChiki-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Old Italic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOldItalic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOldItalic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Old Permic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOldPermic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOldPermic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Old Turkic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOldTurkic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOldTurkic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans OldHung",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOldHungarian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOldHungarian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans OldNorArab",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOldNorthArabian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOldNorthArabian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans OldPersian",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOldPersian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOldPersian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans OldSouArab",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOldSouthArabian-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOldSouthArabian-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Oriya",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOriya",
+     "path": "/System/Library/Fonts/NotoSansOriya.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "NotoSansOriya-Bold",
+     "path": "/System/Library/Fonts/NotoSansOriya.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Osage",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOsage-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOsage-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Osmanya",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansOsmanya-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansOsmanya-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Pahawh Hmong",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansPahawhHmong-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansPahawhHmong-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Palmyrene",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansPalmyrene-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansPalmyrene-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans PauCinHau",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansPauCinHau-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansPauCinHau-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans PhagsPa",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansPhagsPa-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansPhagsPa-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Phoenician",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansPhoenician-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansPhoenician-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans PsaPahlavi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansPsalterPahlavi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansPsalterPahlavi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Rejang",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansRejang-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansRejang-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Samaritan",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansSamaritan-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansSamaritan-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Saurashtra",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansSaurashtra-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansSaurashtra-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Sharada",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansSharada-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansSharada-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Siddham",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansSiddham-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansSiddham-Regular.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans SoraSomp",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansSoraSompeng-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansSoraSompeng-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Sundanese",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansSundanese-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansSundanese-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Syloti Nagri",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansSylotiNagri-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansSylotiNagri-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Syriac",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansSyriac-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansSyriac-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Tagalog",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansTagalog-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansTagalog-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Tagbanwa",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansTagbanwa-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansTagbanwa-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Tai Le",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansTaiLe-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansTaiLe-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Tai Tham",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansTaiTham",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansTaiTham-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Tai Viet",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansTaiViet-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansTaiViet-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Takri",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansTakri-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansTakri-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Thaana",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansThaana-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansThaana-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Tifinagh",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansTifinagh-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansTifinagh-Regular.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Tirhuta",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansTirhuta-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansTirhuta-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Ugaritic",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansUgaritic-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansUgaritic-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Vai",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansVai-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansVai-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Wancho",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansWancho-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansWancho-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans WarangCiti",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansWarangCiti-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansWarangCiti-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Yi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansYi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSansYi-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Zawgyi",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansZawgyi-Thin",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 17,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansZawgyi-Light",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 13,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansZawgyi-Regular",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 15,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "NotoSansZawgyi-Bold",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 10,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    100,
+    300,
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Zawgyi Blk",
+   "faces": [
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansZawgyi-Black",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 9,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    900
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Zawgyi ExtBd",
+   "faces": [
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansZawgyi-ExtraBold",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 11,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    800
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Zawgyi ExtLt",
+   "faces": [
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansZawgyi-ExtraLight",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 12,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    200
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Zawgyi Med",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansZawgyi-Medium",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 14,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    500
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Sans Zawgyi SemBd",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSansZawgyi-SemiBold",
+     "path": "/System/Library/Fonts/NotoSansMyanmar.ttc",
+     "face": 16,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Ahom",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifAhom-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSerifAhom-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Balinese",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifBalinese-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSerifBalinese-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Hmong Nyiakeng",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifHmongNyiakeng-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSerifNyiakengPuachueHmong-Regular.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Myanmar",
+   "faces": [
+    {
+     "weight": 100,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifMyanmar-Thin",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 8,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifMyanmar-Light",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifMyanmar-Regular",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "NotoSerifMyanmar-Bold",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    100,
+    300,
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Myanmar Blk",
+   "faces": [
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifMyanmar-Black",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    900
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Myanmar ExtBd",
+   "faces": [
+    {
+     "weight": 800,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifMyanmar-ExtraBold",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    800
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Myanmar ExtLt",
+   "faces": [
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifMyanmar-ExtraLight",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    200
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Myanmar Med",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifMyanmar-Medium",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 5,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    500
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Myanmar SemBd",
+   "faces": [
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifMyanmar-SemiBold",
+     "path": "/System/Library/Fonts/NotoSerifMyanmar.ttc",
+     "face": 7,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    600
+   ],
+   "italic": false
+  },
+  {
+   "family": "Noto Serif Yezidi",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "NotoSerifYezidi-Regular",
+     "path": "/System/Library/Fonts/Supplemental/NotoSerifYezidi-Regular.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Optima",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Optima-Regular",
+     "path": "/System/Library/Fonts/Optima.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Optima-Bold",
+     "path": "/System/Library/Fonts/Optima.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "ExtraBlack",
+     "ps": "Optima-ExtraBlack",
+     "path": "/System/Library/Fonts/Optima.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Optima-Italic",
+     "path": "/System/Library/Fonts/Optima.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Optima-BoldItalic",
+     "path": "/System/Library/Fonts/Optima.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "Oriya MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "OriyaMN",
+     "path": "/System/Library/Fonts/Supplemental/Oriya MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Oriya Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "OriyaSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Oriya Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Palatino",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Palatino-Roman",
+     "path": "/System/Library/Fonts/Palatino.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Palatino-Bold",
+     "path": "/System/Library/Fonts/Palatino.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Palatino-Italic",
+     "path": "/System/Library/Fonts/Palatino.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Palatino-BoldItalic",
+     "path": "/System/Library/Fonts/Palatino.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Papyrus",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Condensed",
+     "ps": "Papyrus-Condensed",
+     "path": "/System/Library/Fonts/Supplemental/Papyrus.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Party LET",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Plain",
+     "ps": "PartyLetPlain",
+     "path": "/System/Library/Fonts/Supplemental/PartyLET-plain.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Phosphate",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Inline",
+     "ps": "Phosphate-Inline",
+     "path": "/System/Library/Fonts/Supplemental/Phosphate.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Plantagenet Cherokee",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "PlantagenetCherokee",
+     "path": "/System/Library/Fonts/Supplemental/PlantagenetCherokee.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "PT Mono",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "PTMono-Regular",
+     "path": "/System/Library/Fonts/Supplemental/PTMono.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "PTMono-Bold",
+     "path": "/System/Library/Fonts/Supplemental/PTMono.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "PT Sans",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "PTSans-Regular",
+     "path": "/System/Library/Fonts/Supplemental/PTSans.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "PTSans-Bold",
+     "path": "/System/Library/Fonts/Supplemental/PTSans.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "PTSans-Italic",
+     "path": "/System/Library/Fonts/Supplemental/PTSans.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "PTSans-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/PTSans.ttc",
+     "face": 6,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "PT Sans Caption",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "PTSans-Caption",
+     "path": "/System/Library/Fonts/Supplemental/PTSans.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "PTSans-CaptionBold",
+     "path": "/System/Library/Fonts/Supplemental/PTSans.ttc",
+     "face": 4,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "PT Sans Narrow",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "PTSans-Narrow",
+     "path": "/System/Library/Fonts/Supplemental/PTSans.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "PTSans-NarrowBold",
+     "path": "/System/Library/Fonts/Supplemental/PTSans.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "PT Serif",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "PTSerif-Regular",
+     "path": "/System/Library/Fonts/Supplemental/PTSerif.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "PTSerif-Bold",
+     "path": "/System/Library/Fonts/Supplemental/PTSerif.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "PTSerif-Italic",
+     "path": "/System/Library/Fonts/Supplemental/PTSerif.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "PTSerif-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/PTSerif.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "PT Serif Caption",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "PTSerif-Caption",
+     "path": "/System/Library/Fonts/Supplemental/PTSerifCaption.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "PTSerif-CaptionItalic",
+     "path": "/System/Library/Fonts/Supplemental/PTSerifCaption.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": true
+  },
+  {
+   "family": "Raanana",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Raanana",
+     "path": "/System/Library/Fonts/Supplemental/Raanana.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Rockwell",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Rockwell-Regular",
+     "path": "/System/Library/Fonts/Supplemental/Rockwell.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Rockwell-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Rockwell.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Rockwell-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Rockwell.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Rockwell-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Rockwell.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Sana",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Sana",
+     "path": "/System/Library/Fonts/Supplemental/Sana.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Sathu",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Sathu",
+     "path": "/System/Library/Fonts/Supplemental/Sathu.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Savoye LET",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Plain",
+     "ps": "SavoyeLetPlain",
+     "path": "/System/Library/Fonts/Supplemental/Savoye LET.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Seravek",
+   "faces": [
+    {
+     "weight": 200,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Seravek-ExtraLight",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Seravek-Light",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Seravek",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Seravek-Medium",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Seravek-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 9,
+     "ttc": true
+    },
+    {
+     "weight": 200,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Seravek-ExtraLightItalic",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 6,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Seravek-LightItalic",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Seravek-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Seravek-MediumItalic",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Seravek-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Seravek.ttc",
+     "face": 8,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    200,
+    300,
+    400,
+    500,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Shree Devanagari 714",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "ShreeDev0714",
+     "path": "/System/Library/Fonts/Supplemental/Shree714.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "ShreeDev0714-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Shree714.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "ShreeDev0714-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Shree714.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "ShreeDev0714-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Shree714.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "SignPainter-HouseScript",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "SignPainter-HouseScript",
+     "path": "/System/Library/Fonts/Supplemental/SignPainter.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Silom",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Silom",
+     "path": "/System/Library/Fonts/Supplemental/Silom.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Sinhala MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "SinhalaMN",
+     "path": "/System/Library/Fonts/Supplemental/Sinhala MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Sinhala Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "SinhalaSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Sinhala Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Skia",
+   "faces": [
+    {
+     "weight": 5,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Skia-Regular",
+     "path": "/System/Library/Fonts/Supplemental/Skia.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    5
+   ],
+   "italic": false
+  },
+  {
+   "family": "Snell Roundhand",
+   "faces": [
+    {
+     "weight": 500,
+     "italic": true,
+     "style": "Regular",
+     "ps": "SnellRoundhand",
+     "path": "/System/Library/Fonts/Supplemental/SnellRoundhand.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold",
+     "ps": "SnellRoundhand-Bold",
+     "path": "/System/Library/Fonts/Supplemental/SnellRoundhand.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": true,
+     "style": "Black",
+     "ps": "SnellRoundhand-Black",
+     "path": "/System/Library/Fonts/Supplemental/SnellRoundhand.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [],
+   "italic": true
+  },
+  {
+   "family": "STIX Two Math",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXTwoMath-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXTwoMath.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIX Two Text",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXTwoText",
+     "path": "/System/Library/Fonts/Supplemental/STIXTwoText.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "STIXTwoText-Italic",
+     "path": "/System/Library/Fonts/Supplemental/STIXTwoText-Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": true
+  },
+  {
+   "family": "STIXGeneral",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXGeneral-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXGeneral.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXGeneral-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXGeneralBol.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "STIXGeneral-Italic",
+     "path": "/System/Library/Fonts/Supplemental/STIXGeneralItalic.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "STIXGeneral-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/STIXGeneralBolIta.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "STIXIntegralsD",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXIntegralsD-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntDReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXIntegralsD-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntDBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXIntegralsSm",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXIntegralsSm-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntSmReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXIntegralsSm-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntSmBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXIntegralsUp",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXIntegralsUp-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntUpReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXIntegralsUp-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntUpBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXIntegralsUpD",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXIntegralsUpD-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntUpDReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXIntegralsUpD-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntUpDBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXIntegralsUpSm",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXIntegralsUpSm-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntUpSmReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXIntegralsUpSm-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXIntUpSmBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXNonUnicode",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXNonUnicode-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXNonUni.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXNonUnicode-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXNonUniBol.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "STIXNonUnicode-Italic",
+     "path": "/System/Library/Fonts/Supplemental/STIXNonUniIta.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "STIXNonUnicode-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/STIXNonUniBolIta.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "STIXSizeFiveSym",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXSizeFiveSym-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizFiveSymReg.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXSizeFourSym",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXSizeFourSym-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizFourSymReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXSizeFourSym-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizFourSymBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXSizeOneSym",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXSizeOneSym-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizOneSymReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXSizeOneSym-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizOneSymBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXSizeThreeSym",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXSizeThreeSym-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizThreeSymReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXSizeThreeSym-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizThreeSymBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXSizeTwoSym",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXSizeTwoSym-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizTwoSymReg.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXSizeTwoSym-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXSizTwoSymBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STIXVariants",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STIXVariants-Regular",
+     "path": "/System/Library/Fonts/Supplemental/STIXVar.otf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "STIXVariants-Bold",
+     "path": "/System/Library/Fonts/Supplemental/STIXVarBol.otf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "STSong",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Regular",
+     "ps": "STSong",
+     "path": "/System/Library/Fonts/Supplemental/Songti.ttc",
+     "face": 4,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300
+   ],
+   "italic": false
+  },
+  {
+   "family": "Sukhumvit Set",
+   "faces": [
+    {
+     "weight": 250,
+     "italic": false,
+     "style": "Thin",
+     "ps": "SukhumvitSet-Thin",
+     "path": "/System/Library/Fonts/Supplemental/SukhumvitSet.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "SukhumvitSet-Light",
+     "path": "/System/Library/Fonts/Supplemental/SukhumvitSet.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Text",
+     "ps": "SukhumvitSet-Text",
+     "path": "/System/Library/Fonts/Supplemental/SukhumvitSet.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 500,
+     "italic": false,
+     "style": "Medium",
+     "ps": "SukhumvitSet-Medium",
+     "path": "/System/Library/Fonts/Supplemental/SukhumvitSet.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 600,
+     "italic": false,
+     "style": "Semi Bold",
+     "ps": "SukhumvitSet-SemiBold",
+     "path": "/System/Library/Fonts/Supplemental/SukhumvitSet.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "SukhumvitSet-Bold",
+     "path": "/System/Library/Fonts/Supplemental/SukhumvitSet.ttc",
+     "face": 5,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    250,
+    300,
+    400,
+    500,
+    600,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Superclarendon",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "Superclarendon-Light",
+     "path": "/System/Library/Fonts/Supplemental/SuperClarendon.ttc",
+     "face": 3,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Superclarendon-Regular",
+     "path": "/System/Library/Fonts/Supplemental/SuperClarendon.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Superclarendon-Bold",
+     "path": "/System/Library/Fonts/Supplemental/SuperClarendon.ttc",
+     "face": 5,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": false,
+     "style": "Black",
+     "ps": "Superclarendon-Black",
+     "path": "/System/Library/Fonts/Supplemental/SuperClarendon.ttc",
+     "face": 7,
+     "ttc": true
+    },
+    {
+     "weight": 300,
+     "italic": true,
+     "style": "Light Italic",
+     "ps": "Superclarendon-LightItalic",
+     "path": "/System/Library/Fonts/Supplemental/SuperClarendon.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Superclarendon-Italic",
+     "path": "/System/Library/Fonts/Supplemental/SuperClarendon.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Superclarendon-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/SuperClarendon.ttc",
+     "face": 4,
+     "ttc": true
+    },
+    {
+     "weight": 900,
+     "italic": true,
+     "style": "Black Italic",
+     "ps": "Superclarendon-BlackItalic",
+     "path": "/System/Library/Fonts/Supplemental/SuperClarendon.ttc",
+     "face": 6,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    700,
+    900
+   ],
+   "italic": true
+  },
+  {
+   "family": "System Font",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": ".SFNS-Regular",
+     "path": "/System/Library/Fonts/SFNS.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Regular Italic",
+     "ps": ".SFNS-RegularItalic",
+     "path": "/System/Library/Fonts/SFNSItalic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": true
+  },
+  {
+   "family": "Tahoma",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Tahoma",
+     "path": "/System/Library/Fonts/Supplemental/Tahoma.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Tahoma-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Tahoma Bold.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Tamil MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "TamilMN",
+     "path": "/System/Library/Fonts/Supplemental/Tamil MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "TamilMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Tamil MN.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Tamil Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "TamilSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Tamil Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "TamilSangamMN-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Tamil Sangam MN.ttc",
+     "face": 2,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Telugu MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "TeluguMN",
+     "path": "/System/Library/Fonts/Supplemental/Telugu MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Telugu Sangam MN",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "TeluguSangamMN",
+     "path": "/System/Library/Fonts/Supplemental/Telugu Sangam MN.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Thonburi",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "Thonburi-Light",
+     "path": "/System/Library/Fonts/Supplemental/Thonburi.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Thonburi",
+     "path": "/System/Library/Fonts/Supplemental/Thonburi.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Thonburi-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Thonburi.ttc",
+     "face": 1,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400,
+    700
+   ],
+   "italic": false
+  },
+  {
+   "family": "Times",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Times-Roman",
+     "path": "/System/Library/Fonts/Times.ttc",
+     "face": 0,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Times-Bold",
+     "path": "/System/Library/Fonts/Times.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Times-Italic",
+     "path": "/System/Library/Fonts/Times.ttc",
+     "face": 2,
+     "ttc": true
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Times-BoldItalic",
+     "path": "/System/Library/Fonts/Times.ttc",
+     "face": 3,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Times New Roman",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "TimesNewRomanPSMT",
+     "path": "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "TimesNewRomanPS-BoldMT",
+     "path": "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "TimesNewRomanPS-ItalicMT",
+     "path": "/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "TimesNewRomanPS-BoldItalicMT",
+     "path": "/System/Library/Fonts/Supplemental/Times New Roman Bold Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Trattatello",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Trattatello",
+     "path": "/System/Library/Fonts/Supplemental/Trattatello.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Trebuchet MS",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "TrebuchetMS",
+     "path": "/System/Library/Fonts/Supplemental/Trebuchet MS.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "TrebuchetMS-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Trebuchet MS Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "TrebuchetMS-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Trebuchet MS Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Trebuchet-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Trebuchet MS Bold Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Verdana",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Verdana",
+     "path": "/System/Library/Fonts/Supplemental/Verdana.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": false,
+     "style": "Bold",
+     "ps": "Verdana-Bold",
+     "path": "/System/Library/Fonts/Supplemental/Verdana Bold.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Italic",
+     "ps": "Verdana-Italic",
+     "path": "/System/Library/Fonts/Supplemental/Verdana Italic.ttf",
+     "face": 0,
+     "ttc": false
+    },
+    {
+     "weight": 700,
+     "italic": true,
+     "style": "Bold Italic",
+     "ps": "Verdana-BoldItalic",
+     "path": "/System/Library/Fonts/Supplemental/Verdana Bold Italic.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400,
+    700
+   ],
+   "italic": true
+  },
+  {
+   "family": "Waseem",
+   "faces": [
+    {
+     "weight": 300,
+     "italic": false,
+     "style": "Light",
+     "ps": "WaseemLight",
+     "path": "/System/Library/Fonts/Supplemental/Waseem.ttc",
+     "face": 1,
+     "ttc": true
+    },
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Waseem",
+     "path": "/System/Library/Fonts/Supplemental/Waseem.ttc",
+     "face": 0,
+     "ttc": true
+    }
+   ],
+   "weights": [
+    300,
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Webdings",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Webdings",
+     "path": "/System/Library/Fonts/Supplemental/Webdings.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Wingdings",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Wingdings-Regular",
+     "path": "/System/Library/Fonts/Supplemental/Wingdings.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Wingdings 2",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Wingdings2",
+     "path": "/System/Library/Fonts/Supplemental/Wingdings 2.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Wingdings 3",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": false,
+     "style": "Regular",
+     "ps": "Wingdings3",
+     "path": "/System/Library/Fonts/Supplemental/Wingdings 3.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [
+    400
+   ],
+   "italic": false
+  },
+  {
+   "family": "Zapfino",
+   "faces": [
+    {
+     "weight": 400,
+     "italic": true,
+     "style": "Regular",
+     "ps": "Zapfino",
+     "path": "/System/Library/Fonts/Supplemental/Zapfino.ttf",
+     "face": 0,
+     "ttc": false
+    }
+   ],
+   "weights": [],
+   "italic": true
+  }
+ ]
+}
