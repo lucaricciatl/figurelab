@@ -1,0 +1,270 @@
+"""FigureLab backend.
+
+Serves the static editor, provides native macOS file dialogs, converts whatever
+image the user picks (TIFF, 16-bit, JPEG, ...) into a PNG data URL the browser
+can draw, and writes exports/projects to disk.
+
+Run: python3 -m uvicorn app.main:app --port 8770
+"""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import os
+import platform
+import subprocess
+import time
+from typing import Any, Dict, List, Optional
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(APP_DIR, "static")
+BUILD_TAG = "0.1.0"
+AUTOSAVE_DIR = os.path.expanduser("~/Library/Application Support/FigureLab")
+AUTOSAVE_PATH = os.path.join(AUTOSAVE_DIR, "autosave.figurelab")
+IS_MAC = platform.system() == "Darwin"
+MAX_STORED_PX = 4096
+
+app = FastAPI(title="FigureLab", version=BUILD_TAG)
+
+
+@app.middleware("http")
+async def _no_store(request: Request, call_next):
+    resp = await call_next(request)
+    p = request.url.path
+    if p == "/" or p.startswith("/static/") or p.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
+
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.get("/")
+async def index():
+    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+
+
+@app.get("/api/health")
+async def health():
+    return {
+        "ok": True,
+        "build": BUILD_TAG,
+        "platform": platform.system(),
+        "mac_dialogs": IS_MAC,
+        "autosave": AUTOSAVE_PATH,
+    }
+
+
+# ---------------------------------------------------------------- native dialogs
+def _osascript(lines: List[str], timeout: float = 300.0):
+    cmd: List[str] = ["osascript"]
+    for line in lines:
+        cmd += ["-e", line]
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+
+
+@app.post("/api/pick-images")
+async def pick_images(_body: Optional[Dict[str, Any]] = None):
+    """Native multi-select open dialog. Returns absolute paths ([] on cancel)."""
+    if not IS_MAC:
+        return {"ok": False, "paths": [], "reason": "native dialogs require macOS"}
+    script = [
+        'set out to ""',
+        'set theFiles to choose file with prompt "Open images" with multiple selections allowed',
+        'repeat with f in theFiles',
+        'set out to out & (POSIX path of f) & linefeed',
+        'end repeat',
+        "return out",
+    ]
+    try:
+        r = _osascript(script)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "paths": [], "reason": "dialog timed out"}
+    if r.returncode != 0:
+        return {"ok": False, "paths": [], "canceled": True}
+    paths = [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
+    return {"ok": True, "paths": paths}
+
+
+def _choose_save_path(prompt: str, default_name: str) -> Dict[str, Any]:
+    script = [
+        f'set f to choose file name with prompt "{prompt}" default name "{default_name}"',
+        "return POSIX path of f",
+    ]
+    r = _osascript(script)
+    if r.returncode != 0:
+        return {"ok": False, "canceled": True}
+    path = r.stdout.strip()
+    if not path:
+        return {"ok": False, "canceled": True}
+    return {"ok": True, "path": path}
+
+
+# ---------------------------------------------------------------- image loading
+def _pil_to_dataurl(img) -> Dict[str, Any]:
+    """Convert a PIL image to a PNG data URL, downsizing absurd rasters."""
+    from PIL import Image
+
+    orig_w, orig_h = img.size
+    if max(orig_w, orig_h) > MAX_STORED_PX:
+        k = MAX_STORED_PX / max(orig_w, orig_h)
+        img = img.resize((max(1, int(orig_w * k)), max(1, int(orig_h * k))), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=False, compress_level=6)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return {"dataUrl": "data:image/png;base64," + b64, "width": img.size[0], "height": img.size[1],
+            "origWidth": orig_w, "origHeight": orig_h}
+
+
+def _to_8bit(img):
+    """8-bit RGB(A) for a possibly 16-bit / float / paletted / CMYK source."""
+    from PIL import Image, ImageOps
+
+    if img.mode in ("I;16", "I;16B", "I;16L", "I", "F"):
+        import numpy as np
+        a = np.asarray(img).astype("float32")
+        lo, hi = float(np.nanmin(a)), float(np.nanmax(a))
+        if not (hi > lo):
+            hi = lo + 1.0
+        a = (a - lo) / (hi - lo) * 255.0
+        out = Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "L")
+        return out.convert("RGB")
+    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
+        return img.convert("RGBA")
+    if img.mode == "P":
+        return img.convert("RGB")
+    if img.mode not in ("RGB", "L"):
+        return img.convert("RGB")
+    return img.convert("RGB")
+
+
+@app.post("/api/load-image")
+async def load_image(body: Dict[str, Any]):
+    path = (body or {}).get("path", "")
+    if not path or not os.path.isfile(path):
+        return JSONResponse({"ok": False, "error": "file not found"}, status_code=404)
+    try:
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = None
+        with Image.open(path) as src:
+            src.seek(0)
+            dpi = src.info.get("dpi", (300, 300))
+            try:
+                dpi = float(dpi[0])
+            except Exception:
+                dpi = 300.0
+            if not (1 < dpi < 6000):
+                dpi = 300.0
+            img = _to_8bit(src)
+            meta = {
+                "ok": True,
+                "path": path,
+                "name": os.path.basename(path),
+                "dpi": round(dpi, 2),
+                "size": os.path.getsize(path),
+                "mtime": os.path.getmtime(path),
+            }
+            meta.update(_pil_to_dataurl(img))
+            return meta
+    except Exception as exc:  # pragma: no cover - reported to the UI
+        return JSONResponse({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status_code=400)
+
+
+# ---------------------------------------------------------------- saving
+def _write_bytes(path: str, data: bytes) -> None:
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(data)
+    os.replace(tmp, path)
+
+
+@app.post("/api/save-file")
+async def save_file(body: Dict[str, Any]):
+    """Write base64 payload. Uses `path`, else a native save dialog."""
+    path = body.get("path") or ""
+    if not path:
+        picked = _choose_save_path(body.get("prompt", "Save"), body.get("defaultName", "figure.png"))
+        if not picked.get("ok"):
+            return {"ok": False, "canceled": True}
+        path = picked["path"]
+    try:
+        payload = body.get("base64", "")
+        if "," in payload and payload.strip().startswith("data:"):
+            payload = payload.split(",", 1)[1]
+        _write_bytes(path, base64.b64decode(payload))
+        return {"ok": True, "path": path, "bytes": os.path.getsize(path)}
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+@app.post("/api/save-project")
+async def save_project(body: Dict[str, Any]):
+    path = body.get("path") or ""
+    if not path:
+        picked = _choose_save_path("Save project", body.get("defaultName", "figure.figurelab"))
+        if not picked.get("ok"):
+            return {"ok": False, "canceled": True}
+        path = picked["path"]
+        if not path.lower().endswith(".figurelab"):
+            path += ".figurelab"
+    try:
+        text = json.dumps(body.get("doc", {}), separators=(",", ":"))
+        _write_bytes(path, text.encode("utf-8"))
+        return {"ok": True, "path": path, "bytes": os.path.getsize(path)}
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+@app.post("/api/open-project")
+async def open_project(_body: Optional[Dict[str, Any]] = None):
+    if not IS_MAC:
+        return {"ok": False, "canceled": True}
+    script = [
+        'set f to choose file with prompt "Open FigureLab project"',
+        "return POSIX path of f",
+    ]
+    r = _osascript(script)
+    if r.returncode != 0:
+        return {"ok": False, "canceled": True}
+    path = r.stdout.strip()
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            doc = json.loads(fh.read())
+        return {"ok": True, "path": path, "doc": doc}
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status_code=400)
+
+
+@app.post("/api/autosave")
+async def autosave(body: Dict[str, Any]):
+    try:
+        os.makedirs(AUTOSAVE_DIR, exist_ok=True)
+        text = json.dumps(body.get("doc", {}), separators=(",", ":"))
+        _write_bytes(AUTOSAVE_PATH, text.encode("utf-8"))
+        return {"ok": True, "bytes": os.path.getsize(AUTOSAVE_PATH), "t": time.time()}
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+@app.get("/api/autosave")
+async def get_autosave():
+    if not os.path.isfile(AUTOSAVE_PATH):
+        return {"ok": False}
+    try:
+        with open(AUTOSAVE_PATH, "r", encoding="utf-8") as fh:
+            return {"ok": True, "doc": json.loads(fh.read()),
+                    "mtime": os.path.getmtime(AUTOSAVE_PATH)}
+    except Exception:
+        return {"ok": False}
+
+
+@app.post("/api/exists")
+async def exists(body: Dict[str, Any]):
+    p = (body or {}).get("path", "")
+    return {"exists": bool(p) and os.path.exists(p)}

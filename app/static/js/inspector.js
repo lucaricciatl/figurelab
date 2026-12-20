@@ -1,0 +1,551 @@
+// Layers panel + property inspector.
+import {
+  state, selLayer, select, changed, pushUndo, emit, removeLayer,
+  duplicateLayer, moveLayer, setLayerOrder, PT_TO_MM, MM_TO_PT, FONTS, BLENDS,
+  addLayer, layerDefaults,
+} from './model.js';
+import { draw, syncTextMetrics } from './render.js';
+import { enterCrop, applyCrop, cancelCrop, setTool } from './interact.js';
+import { thumbUrl, getAsset, placementSize } from './assets.js';
+
+const $ = sel => document.querySelector(sel);
+const h = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const live = [];
+
+export function refreshLive() {
+  for (const f of live) {
+    if (document.activeElement === f.el) continue;
+    const v = f.get();
+    if (v === undefined || v === null) continue;
+    if (typeof v === 'number') {
+      const s = String(Math.round(v * 100) / 100);
+      if (f.el.value !== s) f.el.value = s;
+    } else if (f.el.value !== String(v)) {
+      f.el.value = v;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ controls
+function numInput(opts) {
+  const i = h('input', 'num');
+  i.type = 'number';
+  i.step = opts.step ?? 0.5;
+  if (opts.min !== undefined) i.min = opts.min;
+  if (opts.max !== undefined) i.max = opts.max;
+  i.value = round2(opts.value);
+  i.addEventListener('input', () => {
+    const v = parseFloat(i.value);
+    if (!Number.isFinite(v)) return;
+    const clamped = Math.max(opts.min ?? -1e6, Math.min(opts.max ?? 1e6, v));
+    opts.onInput(clamped);
+    if (opts.after) opts.after();
+    draw();
+  });
+  i.addEventListener('change', () => { emit('layers'); });
+  if (opts.liveGet) live.push({ el: i, get: opts.liveGet });
+  return i;
+}
+
+function slider(opts) {
+  const wrap = h('div', 'pair');
+  const r = h('input');
+  r.type = 'range';
+  r.min = opts.min ?? 0; r.max = opts.max ?? 100; r.step = opts.step ?? 1;
+  r.value = opts.value;
+  const val = h('span', 'val', fmtVal(opts.value, opts.fmt));
+  r.addEventListener('input', () => {
+    const v = parseFloat(r.value);
+    val.textContent = fmtVal(v, opts.fmt);
+    opts.onInput(v);
+    draw();
+  });
+  r.addEventListener('change', () => emit('layers'));
+  wrap.append(r, val);
+  if (opts.liveGet) live.push({ el: r, get: opts.liveGet });
+  return wrap;
+}
+function fmtVal(v, f) { return f ? f(v) : String(v); }
+
+function colorInput(value, onInput) {
+  const i = h('input');
+  i.type = 'color';
+  i.value = normalizeColor(value);
+  i.addEventListener('input', () => { onInput(i.value); draw(); });
+  i.addEventListener('change', () => emit('layers'));
+  return i;
+}
+function normalizeColor(c) {
+  if (!c) return '#000000';
+  if (/^#[0-9a-f]{6}$/i.test(c)) return c;
+  if (/^#[0-9a-f]{3}$/i.test(c)) return '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3];
+  return '#000000';
+}
+
+function checkbox(label, value, onInput) {
+  const l = h('label', 'check');
+  const i = h('input');
+  i.type = 'checkbox';
+  i.checked = !!value;
+  i.addEventListener('change', () => { onInput(i.checked); draw(); emit('layers'); });
+  l.append(i, h('span', '', label));
+  return l;
+}
+
+function textInput(value, onInput) {
+  const i = h('input', 'text');
+  i.value = value ?? '';
+  i.addEventListener('input', () => { onInput(i.value); draw(); });
+  return i;
+}
+
+function selectInput(options, value, onInput) {
+  const s = h('select', 'sel selectall');
+  for (const o of options) {
+    const opt = h('option', '', o.label);
+    opt.value = o.value;
+    if (o.value === value) opt.selected = true;
+    s.append(opt);
+  }
+  s.addEventListener('change', () => { onInput(s.value); draw(); emit('layers'); });
+  return s;
+}
+
+function seg(options, value, onInput) {
+  const wrap = h('div', 'chips');
+  for (const o of options) {
+    const b = h('button', 'chip' + (o.value === value ? ' on' : ''), o.label);
+    b.addEventListener('click', () => {
+      onInput(o.value); draw(); emit('layers');
+      [...wrap.children].forEach(c => c.classList.remove('on'));
+      b.classList.add('on');
+    });
+    wrap.append(b);
+  }
+  return wrap;
+}
+
+function row(label, ...nodes) {
+  const r = h('div', 'row');
+  r.append(h('label', '', label), ...nodes);
+  return r;
+}
+function unitRow(label, input, unit) {
+  const r = h('div', 'row');
+  r.append(h('label', '', label), input, h('span', 'unit', unit));
+  return r;
+}
+function group(title, build) {
+  const g = h('div', 'igroup');
+  const head = h('div', 'ghead', title);
+  head.append(h('div', 'spacer'));
+  const body = h('div', 'gbody');
+  build(body, head);
+  g.append(head, body);
+  return g;
+}
+function pair(...inputs) {
+  const p = h('div', 'pair');
+  p.append(...inputs);
+  return p;
+}
+
+// ------------------------------------------------------------------ inspector
+export function renderInspector() {
+  live.length = 0;
+  const body = $('#inspectorBody');
+  const L = selLayer();
+  const title = $('#inspectorTitle');
+  body.innerHTML = '';
+  if (!L) {
+    title.textContent = 'Properties';
+    syncCropButtons(false);
+    body.append(h('div', 'insp-empty',
+      'Nothing selected. Click an image or shape, or pick a tool on the left and drag on the page.'));
+    const page = group('Page', b => {
+      b.append(
+        unitRow('Width', numInput({ value: state.doc.widthMm, step: 1, min: 10, max: 500, onInput: v => { state.doc.widthMm = v; emit('page'); draw(); } }), 'mm'),
+        unitRow('Height', numInput({ value: state.doc.heightMm, step: 1, min: 10, max: 500, onInput: v => { state.doc.heightMm = v; emit('page'); draw(); } }), 'mm'),
+        row('Background', colorInput(state.doc.background, v => { state.doc.background = v; emit('page'); })),
+      );
+    });
+    body.append(page);
+    return;
+  }
+  title.textContent = layerTitle(L);
+  syncCropButtons(!!state.cropEdit);
+
+  if (state.cropEdit && state.cropEdit.id === L.id) {
+    body.append(group('Crop', b => {
+      b.append(h('div', 'insp-empty', 'Drag on the image or its green handles, then apply.'));
+      const apply = h('button', 'btn accent grow', 'Apply crop');
+      const cancel = h('button', 'btn ghost grow', 'Cancel');
+      apply.addEventListener('click', () => { applyCrop(); renderInspector(); });
+      cancel.addEventListener('click', () => { cancelCrop(); renderInspector(); });
+      b.append(pair(apply, cancel));
+    }));
+  }
+
+  // ---- image
+  if (L.type === 'image') {
+    const a = getAsset(L);
+    const gImage = group('Image', b => {
+      const info = h('div', 'insp-empty');
+      info.style.padding = '0';
+      info.textContent = a
+        ? `${a.name} · ${a.width} × ${a.height} px · ${Math.round(a.dpi)} dpi`
+        : 'missing image data';
+      b.append(info);
+      b.append(pair(
+        btn('Crop', () => enterCrop()),
+        btn('Original size', () => {
+          if (!a) return;
+          pushUndo();
+          const s = placementSize({ ...a, dpi: a.dpi }, state.doc);
+          L.w = a.width / (a.dpi || 300) * 25.4;
+          L.h = a.height / (a.dpi || 300) * 25.4;
+          changed(); draw(); emit('selection');
+        }),
+      ));
+      b.append(pair(
+        btn('Fit page width', () => {
+          pushUndo();
+          const k = (state.doc.widthMm * 0.92) / L.w;
+          L.w *= k; L.h *= k; L.x = (state.doc.widthMm - L.w) / 2;
+          changed(); draw(); emit('selection');
+        }),
+        btn('Fit page', () => {
+          pushUndo();
+          const k = Math.min(state.doc.widthMm * 0.92 / L.w, state.doc.heightMm * 0.92 / L.h);
+          L.w *= k; L.h *= k;
+          L.x = (state.doc.widthMm - L.w) / 2; L.y = (state.doc.heightMm - L.h) / 2;
+          changed(); draw(); emit('selection');
+        }),
+      ));
+    });
+
+    if (!L.border) L.border = { on: false, color: '#111318', w: 0.3 };
+    const gFrame = group('Frame', b => {
+      b.append(row('Frame',
+        checkbox('', L.border.on, val => { L.border.on = val; changed(); emit('selection'); }),
+        colorInput(L.border.color, c => { L.border.color = c; changed(); })));
+      b.append(unitRow('Width', numInput({ value: (L.border.w ?? 0.3) * MM_TO_PT, step: 0.25, min: 0.1, max: 20,
+        onInput: v => { L.border.w = v * PT_TO_MM; changed(); } }), 'pt'));
+    });
+
+    const gCrop = group('Crop · % of image', b => {
+      const c = L.crop || { x: 0, y: 0, w: 1, h: 1 };
+      const set = (k, v, lim = 100) => {
+        const val = Math.max(0, Math.min(lim, v)) / 100;
+        if (k === 'w') c.w = Math.max(0.01, Math.min(1 - c.x, val));
+        else if (k === 'h') c.h = Math.max(0.01, Math.min(1 - c.y, val));
+        else if (k === 'x') c.x = Math.max(0, Math.min(1 - c.w, val));
+        else c.y = Math.max(0, Math.min(1 - c.h, val));
+        L.crop = c;
+        changed();
+      };
+      b.append(row('Left %', numInput({ value: c.x * 100, step: 1, min: 0, max: 100, onInput: v => set('x', v) })));
+      b.append(row('Top %', numInput({ value: c.y * 100, step: 1, min: 0, max: 100, onInput: v => set('y', v) })));
+      b.append(row('Width %', numInput({ value: c.w * 100, step: 1, min: 1, max: 100, onInput: v => set('w', v) })));
+      b.append(row('Height %', numInput({ value: c.h * 100, step: 1, min: 1, max: 100, onInput: v => set('h', v) })));
+      b.append(pair(
+        btn('Reset crop', () => {
+          pushUndo();
+          L.crop = { x: 0, y: 0, w: 1, h: 1 };
+          changed(); emit('selection'); draw();
+        }),
+        btn('Crop tool', () => enterCrop()),
+      ));
+    });
+
+    const v = L.vignette;
+    const gVig = group('Vignette', b => {
+      b.append(checkbox('Enable vignette', v.on, val => { v.on = val; changed(); emit('selection'); }));
+      // the sliders first: they are what gets used, the mode/shape is set once
+      b.append(row('Radius', slider({ value: Math.round(v.r * 100), min: 10, max: 140, onInput: x => { v.r = x / 100; changed(); } })));
+      b.append(row('Feather', slider({ value: Math.round(v.feather * 100), min: 0, max: 100, onInput: x => { v.feather = x / 100; changed(); } })));
+      b.append(row('Centre X', slider({ value: Math.round(v.cx * 100), min: 0, max: 100, onInput: x => { v.cx = x / 100; changed(); } })));
+      b.append(row('Centre Y', slider({ value: Math.round(v.cy * 100), min: 0, max: 100, onInput: x => { v.cy = x / 100; changed(); } })));
+      b.append(row('Mode', seg([{ value: 'mask', label: 'Feather' }, { value: 'shade', label: 'Shade' }], v.mode,
+        val => { v.mode = val; changed(); emit('selection'); })));
+      if (v.mode === 'mask') {
+        b.append(row('Shape', seg([{ value: 'ellipse', label: 'Ellipse' }, { value: 'rect', label: 'Rect' }], v.shape,
+          val => { v.shape = val; changed(); emit('selection'); })));
+      }
+      if (v.mode === 'shade') {
+        b.append(row('Strength', slider({ value: Math.round(v.amount * 100), min: 0, max: 100, onInput: x => { v.amount = x / 100; changed(); } })));
+      } else {
+        b.append(checkbox('Keep outside (invert)', v.invert, val => { v.invert = val; changed(); emit('selection'); }));
+      }
+    });
+    // vignette first: it is the control people reach for most on an image
+    body.append(gImage, gVig, gCrop, gFrame);
+  }
+
+  // ---- rect / ellipse
+  if (L.type === 'rect' || L.type === 'ellipse') {
+    body.append(group('Fill & stroke', b => {
+      const fillOn = checkbox('', L.fillOn, val => { L.fillOn = val; changed(); emit('selection'); });
+      b.append(row('Fill', fillOn, colorInput(L.fill, c => { L.fill = c; changed(); })));
+      b.append(row('Stroke', checkbox('', L.strokeOn, val => { L.strokeOn = val; changed(); emit('selection'); }),
+        colorInput(L.stroke, c => { L.stroke = c; changed(); })));
+      b.append(unitRow('Width', numInput({ value: L.strokeW * MM_TO_PT, step: 0.25, min: 0, max: 40, onInput: v => { L.strokeW = v * PT_TO_MM; changed(); } }), 'pt'));
+      b.append(unitRow('Dash', numInput({ value: L.dash || 0, step: 0.5, min: 0, max: 40, onInput: v => { L.dash = v; changed(); } }), 'mm'));
+      if (L.type === 'rect') {
+        b.append(unitRow('Corner', numInput({ value: L.radius || 0, step: 0.5, min: 0, max: 60, onInput: v => { L.radius = v; changed(); } }), 'mm'));
+      }
+    }));
+  }
+
+  // ---- line / arrow
+  if (L.type === 'line' || L.type === 'arrow') {
+    body.append(group('Line', b => {
+      b.append(row('Stroke', colorInput(L.stroke, c => { L.stroke = c; changed(); })));
+      b.append(unitRow('Width', numInput({ value: L.strokeW * MM_TO_PT, step: 0.25, min: 0, max: 40, onInput: v => { L.strokeW = v * PT_TO_MM; changed(); } }), 'pt'));
+      b.append(unitRow('Dash', numInput({ value: L.dash || 0, step: 0.5, min: 0, max: 40, onInput: v => { L.dash = v; changed(); } }), 'mm'));
+      if (L.type === 'arrow') {
+        b.append(row('Heads', seg([{ value: 'end', label: 'End' }, { value: 'both', label: 'Both' }, { value: 'none', label: 'None' }], L.arrow,
+          val => { L.arrow = val; changed(); emit('selection'); })));
+        b.append(unitRow('Head size', numInput({ value: L.head || 2.2, step: 0.25, min: 0.5, max: 20, onInput: v => { L.head = v; changed(); } }), 'mm'));
+      }
+    }));
+  }
+
+  // ---- text
+  if (L.type === 'text') {
+    body.append(group('Text', b => {
+      const ta = h('textarea', 'txt');
+      ta.value = L.text ?? '';
+      ta.addEventListener('input', () => { L.text = ta.value; syncTextMetrics(L); changed(); draw(); });
+      b.append(ta);
+      b.append(unitRow('Size', numInput({ value: L.sizePt, step: 0.5, min: 3, max: 96, onInput: v => { L.sizePt = v; syncTextMetrics(L); changed(); } }), 'pt'));
+      b.append(row('Font', selectInput(FONTS.map(f => ({ value: f.id, label: f.label })), L.family, v => { L.family = v; syncTextMetrics(L); changed(); })));
+      b.append(row('Style', seg([{ value: 'regular', label: 'Aa' }, { value: 'bold', label: 'B' }, { value: 'italic', label: 'I' }],
+        L.bold ? 'bold' : L.italic ? 'italic' : 'regular',
+        val => { L.bold = val === 'bold'; L.italic = val === 'italic'; syncTextMetrics(L); changed(); emit('selection'); })));
+      b.append(row('Colour', colorInput(L.color, c => { L.color = c; changed(); })));
+      b.append(row('Align', seg([{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }], L.align,
+        val => { L.align = val; changed(); emit('selection'); })));
+    }));
+  }
+
+  // ---- panel label
+  if (L.type === 'label') {
+    body.append(group('Panel label', b => {
+      b.append(row('Text', textInput(L.text, v => { L.text = v; syncTextMetrics(L); changed(); })));
+      b.append(unitRow('Size', numInput({ value: L.sizePt, step: 1, min: 4, max: 72, onInput: v => { L.sizePt = v; syncTextMetrics(L); changed(); } }), 'pt'));
+      b.append(row('Colour', colorInput(L.color, c => { L.color = c; changed(); })));
+      b.append(checkbox('White box behind', L.boxed, val => { L.boxed = val; changed(); emit('selection'); }));
+      if (L.boxed) b.append(row('Box', colorInput(L.boxColor, c => { L.boxColor = c; changed(); })));
+    }));
+  }
+
+  // ---- scale bar
+  if (L.type === 'scalebar') {
+    body.append(group('Scale bar', b => {
+      b.append(unitRow('Length', numInput({ value: L.w, step: 0.5, min: 0.5, max: 200, onInput: v => { L.w = v; changed(); } }), 'mm'));
+      b.append(unitRow('Thickness', numInput({ value: L.h, step: 0.1, min: 0.1, max: 10, onInput: v => { L.h = v; changed(); } }), 'mm'));
+      b.append(row('Label', textInput(L.label, v => { L.label = v; changed(); })));
+      b.append(unitRow('Label size', numInput({ value: L.labelSizePt, step: 0.5, min: 3, max: 48, onInput: v => { L.labelSizePt = v; changed(); } }), 'pt'));
+      b.append(row('Colour', colorInput(L.color, c => { L.color = c; changed(); })));
+      b.append(checkbox('End ticks', L.ticks, val => { L.ticks = val; changed(); emit('selection'); }));
+    }));
+  }
+
+  // ---- geometry
+  body.append(group('Position & size', b => {
+    if (L.type === 'line' || L.type === 'arrow') {
+      b.append(row('Point 1', numInput({ value: L.x1, step: 0.5, onInput: v => { L.x1 = v; L.x = Math.min(L.x1, L.x2); changed(); }, liveGet: () => L.x1 }),
+        numInput({ value: L.y1, step: 0.5, onInput: v => { L.y1 = v; changed(); }, liveGet: () => L.y1 })));
+      b.append(row('Point 2', numInput({ value: L.x2, step: 0.5, onInput: v => { L.x2 = v; changed(); }, liveGet: () => L.x2 }),
+        numInput({ value: L.y2, step: 0.5, onInput: v => { L.y2 = v; changed(); }, liveGet: () => L.y2 })));
+      const len = Math.hypot(L.x2 - L.x1, L.y2 - L.y1);
+      const ang = Math.atan2(L.y2 - L.y1, L.x2 - L.x1) * 180 / Math.PI;
+      b.append(h('div', 'insp-empty', `length ${len.toFixed(2)} mm · ${ang.toFixed(1)}°`));
+    } else {
+      b.append(unitRow('X', numInput({ value: L.x, step: 0.5, onInput: v => { L.x = v; changed(); }, liveGet: () => L.x }), 'mm'));
+      b.append(unitRow('Y', numInput({ value: L.y, step: 0.5, onInput: v => { L.y = v; changed(); }, liveGet: () => L.y }), 'mm'));
+      b.append(unitRow('W', numInput({ value: L.w, step: 0.5, min: 0.1, onInput: v => { L.w = v; changed(); }, liveGet: () => L.w }), 'mm'));
+      b.append(unitRow('H', numInput({ value: L.h, step: 0.5, min: 0.1, onInput: v => { L.h = v; changed(); }, liveGet: () => L.h }), 'mm'));
+      if (L.type !== 'text' && L.type !== 'label') {
+        b.append(unitRow('Rotate', numInput({ value: L.rot || 0, step: 1, min: -360, max: 360, onInput: v => { L.rot = v; changed(); }, liveGet: () => L.rot }), '°'));
+      }
+      if (L.type !== 'label') {
+        b.append(pair(
+          btn('Centre H', () => { pushUndo(); L.x = state.doc.widthMm / 2 - L.w / 2; changed(); draw(); }),
+          btn('Centre V', () => { pushUndo(); L.y = state.doc.heightMm / 2 - L.h / 2; changed(); draw(); }),
+        ));
+      }
+    }
+  }));
+
+  // ---- appearance
+  body.append(group('Appearance', b => {
+    b.append(row('Opacity', slider({ value: Math.round((L.opacity ?? 1) * 100), min: 0, max: 100, onInput: v => { L.opacity = v / 100; changed(); } })));
+    b.append(row('Blend', selectInput(BLENDS.map(x => ({ value: x, label: x })), L.blend || 'normal', v => { L.blend = v; changed(); })));
+    b.append(pair(
+      checkbox('Visible', L.visible !== false, val => { L.visible = val; emit('layers'); changed(); }),
+      checkbox('Locked', !!L.locked, val => { L.locked = val; emit('layers'); changed(); }),
+    ));
+  }));
+}
+
+function btn(label, fn) {
+  const b = h('button', 'btn ghost grow', label);
+  b.addEventListener('click', () => { fn(); refreshLive(); draw(); });
+  return b;
+}
+
+function layerTitle(L) {
+  const names = {
+    image: 'Image', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', arrow: 'Arrow',
+    text: 'Text', label: 'Panel label', scalebar: 'Scale bar',
+  };
+  return names[L.type] || 'Layer';
+}
+
+function round2(v) { return Math.round(v * 100) / 100; }
+
+function syncCropButtons(_on) { /* crop actions live in the Crop group */ }
+
+// ------------------------------------------------------------------ layer list
+const TYPE_GLYPH = {
+  rect: '▭', ellipse: '◯', line: '╱', arrow: '↗', text: 'T', label: 'a', scalebar: '▬', image: '',
+};
+
+export function renderLayers() {
+  const list = $('#layerList');
+  if (!list) return;
+  list.innerHTML = '';
+  $('#layerCount').textContent = state.doc.layers.length;
+  const layers = [...state.doc.layers].reverse();
+  for (const L of layers) {
+    const rowEl = h('div', 'layer' + (L.id === state.sel ? ' sel' : ''));
+    rowEl.dataset.id = L.id;
+    rowEl.draggable = true;
+
+    const eye = h('button', 'eye' + (L.visible ? '' : ' off'), L.visible ? '◉' : '○');
+    eye.title = 'Show / hide';
+    eye.addEventListener('click', e => {
+      e.stopPropagation();
+      L.visible = !L.visible;
+      emit('layers'); changed(); draw();
+    });
+
+    const thumb = h('div', 'thumb');
+    if (L.type === 'image') {
+      const url = thumbUrl(L);
+      if (url) thumb.style.backgroundImage = `url(${url})`;
+    } else {
+      thumb.textContent = TYPE_GLYPH[L.type] || '□';
+    }
+
+    const name = h('div', 'lname');
+    name.textContent = L.name || L.type;
+    name.title = L.name || L.type;
+    name.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      if (L.locked) return;
+      const inp = h('input');
+      inp.value = L.name;
+      name.textContent = '';
+      name.append(inp);
+      inp.focus(); inp.select();
+      const commit = () => { L.name = inp.value.trim() || L.type; changed(); emit('layers'); };
+      inp.addEventListener('blur', commit);
+      inp.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); }
+        if (ev.key === 'Escape') { inp.value = L.name; inp.blur(); }
+      });
+    });
+
+    const lock = h('button', 'lock', L.locked ? '🔒' : '🔓');
+    lock.title = 'Lock / unlock';
+    lock.style.opacity = L.locked ? '1' : '.35';
+    lock.addEventListener('click', e => {
+      e.stopPropagation();
+      L.locked = !L.locked;
+      emit('layers'); changed(); draw();
+    });
+
+    rowEl.append(eye, thumb, name, lock);
+    rowEl.addEventListener('pointerdown', () => {
+      if (state.sel !== L.id) { select(L.id); renderLayers(); renderInspector(); draw(); }
+    });
+    rowEl.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', L.id);
+      e.dataTransfer.effectAllowed = 'move';
+      rowEl.classList.add('dragging');
+    });
+    rowEl.addEventListener('dragend', () => {
+      rowEl.classList.remove('dragging');
+      [...list.children].forEach(c => c.classList.remove('dropTarget'));
+    });
+    rowEl.addEventListener('dragover', e => {
+      e.preventDefault();
+      rowEl.classList.add('dropTarget');
+    });
+    rowEl.addEventListener('dragleave', () => rowEl.classList.remove('dropTarget'));
+    rowEl.addEventListener('drop', e => {
+      e.preventDefault();
+      rowEl.classList.remove('dropTarget');
+      const draggedId = e.dataTransfer.getData('text/plain');
+      if (!draggedId || draggedId === L.id) return;
+      const listIds = [...list.querySelectorAll('.layer')].map(el => el.dataset.id);
+      const from = listIds.indexOf(draggedId);
+      let to = listIds.indexOf(L.id);
+      if (from < 0 || to < 0) return;
+      listIds.splice(from, 1);
+      to = listIds.indexOf(L.id);
+      const rect = rowEl.getBoundingClientRect();
+      const after = (e.clientY - rect.top) > rect.height / 2;
+      listIds.splice(to + (after ? 1 : 0), 0, draggedId);
+      setLayerOrder(listIds.reverse());
+      renderLayers(); renderInspector(); draw();
+    });
+    list.append(rowEl);
+  }
+  const selEl = list.querySelector('.layer.sel');
+  if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
+}
+
+// toolbar buttons for layers panel
+export function wireLayerPanel() {
+  $('#btnDupe').addEventListener('click', () => {
+    if (state.sel) { duplicateLayer(state.sel); renderLayers(); renderInspector(); draw(); }
+  });
+  $('#btnDelete').addEventListener('click', () => {
+    if (state.sel) { removeLayer(state.sel); renderLayers(); renderInspector(); draw(); }
+  });
+  $('#btnLayerUp').addEventListener('click', () => {
+    if (!state.sel) return;
+    const i = state.doc.layers.findIndex(l => l.id === state.sel);
+    if (i < state.doc.layers.length - 1) { moveLayer(state.sel, 1); renderLayers(); draw(); }
+  });
+  $('#btnLayerDown').addEventListener('click', () => {
+    if (!state.sel) return;
+    const i = state.doc.layers.findIndex(l => l.id === state.sel);
+    if (i > 0) { moveLayer(state.sel, -1); renderLayers(); draw(); }
+  });
+  document.querySelectorAll('#alignBar button').forEach(b => {
+    b.addEventListener('click', async () => {
+      const { alignSelection } = await import('./interact.js');
+      if (state.sel) { alignSelection(b.dataset.align); renderInspector(); }
+    });
+  });
+}
+
+// add a quick shape (used from menus / future)
+export function addQuickShape(type) {
+  const L = layerDefaults(type, {
+    x: state.doc.widthMm / 2 - 15, y: state.doc.heightMm / 2 - 10, w: 30, h: 20,
+  });
+  addLayer(L);
+  renderLayers(); renderInspector(); draw();
+}
+

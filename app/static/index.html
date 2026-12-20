@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FigureLab — scientific figure editor</title>
+<link rel="stylesheet" href="/static/css/app.css?v=0.1.0" />
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 21V9"/><circle cx="15" cy="15" r="2.4"/></svg>
+    <span>FigureLab</span>
+    <span id="buildTag" class="tag">v—</span>
+  </div>
+
+  <div class="group">
+    <button id="btnOpenImages" class="btn">Open images…</button>
+    <button id="btnOpenProject" class="btn ghost" title="Open .figurelab project">Open project</button>
+    <button id="btnSaveProject" class="btn ghost" title="Save project (⌘S)">Save</button>
+  </div>
+
+  <div class="group pagegroup">
+    <span class="lbl">Page</span>
+    <input id="pageW" class="num" type="number" min="10" max="500" step="1" value="180" /> <span class="dim">×</span>
+    <input id="pageH" class="num" type="number" min="10" max="500" step="1" value="120" />
+    <span class="dim">mm</span>
+    <select id="pagePreset" class="sel" title="Journal column sizes">
+      <option value="">preset…</option>
+      <option value="85x60">single column 85 mm</option>
+      <option value="114x80">1.5 column 114 mm</option>
+      <option value="180x120">double column 180 mm</option>
+      <option value="120x120">square 120 mm</option>
+      <option value="297x210">A4 landscape</option>
+      <option value="210x297">A4 portrait</option>
+    </select>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="group tight">
+    <button id="btnUndo" class="btn icon" title="Undo (⌘Z)">↶</button>
+    <button id="btnRedo" class="btn icon" title="Redo (⇧⌘Z)">↷</button>
+  </div>
+  <div class="group tight">
+    <button id="btnZoomOut" class="btn icon" title="Zoom out (−)">−</button>
+    <button id="btnZoomFit" class="btn" title="Fit page (0)">Fit</button>
+    <button id="btnZoomIn" class="btn icon" title="Zoom in (+)">+</button>
+    <span id="zoomLabel" class="zoomlabel">100%</span>
+  </div>
+  <button id="btnExport" class="btn accent">Export…</button>
+  <button id="btnHelp" class="btn icon ghost" title="Shortcuts (?)">?</button>
+</header>
+
+<main>
+  <nav id="tools">
+    <button class="tool" data-tool="select" title="Select / move (V)"><svg viewBox="0 0 24 24"><path d="M5 3l13 8-5.2 1.3L15 19l-2.2 1-2.2-6.5L6 17z"/></svg></button>
+    <button class="tool" data-tool="hand" title="Pan (H, or hold Space)"><svg viewBox="0 0 24 24" fill="none"><path d="M8 12V6.5a1.5 1.5 0 013 0V11m0-1V5.5a1.5 1.5 0 013 0V11m0 0V6.5a1.5 1.5 0 013 0V13m0-2.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-2a6 6 0 01-5.2-3L5 14.5a1.6 1.6 0 012.6-1.8L9 14"/></svg></button>
+    <div class="sep"></div>
+    <button class="tool" data-tool="rect" title="Rectangle (R)"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg></button>
+    <button class="tool" data-tool="ellipse" title="Ellipse (E)"><svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
+    <button class="tool" data-tool="line" title="Line (L)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19L20 5"/></svg></button>
+    <button class="tool" data-tool="arrow" title="Arrow (A)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19L19 6M19 6h-6M19 6v6"/></svg></button>
+    <button class="tool" data-tool="text" title="Text (T)"><svg viewBox="0 0 24 24" fill="none"><path d="M5 6h14M12 6v13M9 19h6"/></svg></button>
+    <button class="tool" data-tool="label" title="Panel label a/b/c (P)"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2"/><text x="12" y="16.5" text-anchor="middle" font-size="10" font-family="Helvetica" fill="currentColor" stroke="none">a</text></svg></button>
+    <button class="tool" data-tool="scalebar" title="Scale bar (S)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 15h16M4 11v8M20 11v8"/></svg></button>
+    <div class="sep"></div>
+    <button class="tool" data-tool="crop" title="Crop image (C)"><svg viewBox="0 0 24 24" fill="none"><path d="M7 3v14h14M3 7h14v14"/></svg></button>
+    <div class="spacer"></div>
+    <button class="tool" id="btnAddImage" title="Add image…"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><circle cx="15" cy="9.5" r="1.3" fill="currentColor"/></svg></button>
+  </nav>
+
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="emptyState">
+      <div class="esTitle">Drop images here</div>
+      <div class="esSub">or <b>Open images…</b> — PNG, TIFF, JPEG, 16-bit rasters</div>
+    </div>
+    <div id="dropOverlay"><span>Drop to place</span></div>
+  </div>
+
+  <aside id="side">
+    <section class="panel" id="layersPanel">
+      <header class="phead">
+        <span>Layers</span>
+        <span id="layerCount" class="count">0</span>
+        <div class="spacer"></div>
+        <button id="btnDupe" class="minibtn" title="Duplicate (⌘D)">⧉</button>
+        <button id="btnLayerUp" class="minibtn" title="Bring forward (])">↑</button>
+        <button id="btnLayerDown" class="minibtn" title="Send backward ([)">↓</button>
+        <button id="btnDelete" class="minibtn danger" title="Delete (⌫)">✕</button>
+      </header>
+      <div id="layerList" class="list"></div>
+      <div id="alignBar" class="alignbar" title="Align selection to the page">
+        <button data-align="left" title="Align left">⇤</button>
+        <button data-align="hcenter" title="Center horizontally">↔</button>
+        <button data-align="right" title="Align right">⇥</button>
+        <button data-align="top" title="Align top">⇧</button>
+        <button data-align="vcenter" title="Center vertically">↕</button>
+        <button data-align="bottom" title="Align bottom">⇩</button>
+      </div>
+    </section>
+    <section class="panel grow" id="inspectorPanel">
+      <header class="phead"><span id="inspectorTitle">Properties</span></header>
+      <div id="inspectorBody" class="inspector"></div>
+    </section>
+  </aside>
+</main>
+
+<footer id="statusbar">
+  <span id="statPos" class="stat">—</span>
+  <span id="statSel" class="stat">no selection</span>
+  <div class="spacer"></div>
+  <span id="statHint" class="stat dim">V select · ⌘/Ctrl+wheel zoom · Space pan · drag &amp; drop images</span>
+  <span id="statMsg" class="stat msg"></span>
+</footer>
+
+<div id="modalBack" class="modalback hidden">
+  <div id="exportModal" class="modal hidden">
+    <h2>Export figure</h2>
+    <div class="mrow"><label>Format</label>
+      <div class="seg" id="fmtSeg">
+        <button data-fmt="png" class="on">PNG (raster)</button>
+        <button data-fmt="svg">SVG (vector + raster)</button>
+      </div>
+    </div>
+    <div class="mrow" id="dpiRow"><label>Resolution</label>
+      <div class="seg" id="dpiSeg">
+        <button data-dpi="150">150 dpi</button>
+        <button data-dpi="300" class="on">300 dpi</button>
+        <button data-dpi="600">600 dpi</button>
+        <button data-dpi="1200">1200 dpi</button>
+      </div>
+    </div>
+    <div class="mrow" id="bgRow"><label>Background</label>
+      <div class="seg" id="bgSeg">
+        <button data-bg="white" class="on">White</button>
+        <button data-bg="transparent">Transparent</button>
+      </div>
+    </div>
+    <div class="mrow"><label>File name</label><input id="exportName" class="text" value="figure.png" /></div>
+    <div class="mnote" id="exportNote">—</div>
+    <div class="mfoot">
+      <button id="btnExportCancel" class="btn ghost">Cancel</button>
+      <button id="btnExportDownload" class="btn ghost">Download</button>
+      <button id="btnExportSave" class="btn accent">Save to disk…</button>
+    </div>
+  </div>
+
+  <div id="helpModal" class="modal hidden">
+    <h2>Shortcuts</h2>
+    <div class="keys">
+      <div><kbd>V</kbd><span>select / move</span></div>
+      <div><kbd>H</kbd><span>pan (or hold Space)</span></div>
+      <div><kbd>R</kbd><span>rectangle</span></div>
+      <div><kbd>E</kbd><span>ellipse</span></div>
+      <div><kbd>L</kbd><span>line</span></div>
+      <div><kbd>A</kbd><span>arrow</span></div>
+      <div><kbd>T</kbd><span>text</span></div>
+      <div><kbd>P</kbd><span>panel label</span></div>
+      <div><kbd>S</kbd><span>scale bar</span></div>
+      <div><kbd>C</kbd><span>crop selected image</span></div>
+      <div><kbd>⌘ Z</kbd><span>undo</span></div>
+      <div><kbd>⇧ ⌘ Z</kbd><span>redo</span></div>
+      <div><kbd>⌘ D</kbd><span>duplicate</span></div>
+      <div><kbd>⌘ S</kbd><span>save project</span></div>
+      <div><kbd>⌫</kbd><span>delete layer</span></div>
+      <div><kbd>⌘/Ctrl wheel</kbd><span>zoom at cursor</span></div>
+      <div><kbd>0</kbd><span>fit page</span></div>
+      <div><kbd>Shift drag</kbd><span>constrain / keep ratio</span></div>
+      <div><kbd>Arrows</kbd><span>nudge (Shift = 1 mm)</span></div>
+      <div><kbd>Alt drag</kbd><span>pan with any tool</span></div>
+    </div>
+    <div class="mfoot"><button id="btnHelpClose" class="btn">Got it</button></div>
+  </div>
+</div>
+
+<input id="filePicker" type="file" accept="image/*" multiple hidden />
+<script type="module" src="/static/js/main.js?v=0.1.0"></script>
+</body>
+</html>

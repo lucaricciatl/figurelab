@@ -1,0 +1,322 @@
+// Document model, units, layer factories, undo.
+// All geometry lives in millimetres on the page; the screen transform is view-only.
+
+export const PX_PER_MM = 96 / 25.4;      // CSS px per mm at zoom 1
+export const PT_TO_MM = 25.4 / 72;       // 1 pt in mm
+export const MM_TO_PT = 72 / 25.4;
+
+export const FONTS = [
+  { id: 'Helvetica, "Helvetica Neue", Arial, sans-serif', label: 'Helvetica' },
+  { id: 'Georgia, "Times New Roman", serif', label: 'Georgia' },
+  { id: '"Times New Roman", Times, serif', label: 'Times' },
+  { id: '"SF Mono", Menlo, Consolas, monospace', label: 'Mono' },
+];
+
+export const BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'soft-light', 'difference', 'exclusion', 'luminosity'];
+
+export const state = {
+  doc: null,
+  assets: new Map(),        // id -> {dataUrl, img, width, height, name, path, dpi}
+  sel: null,                // selected layer id
+  tool: 'select',
+  view: { zoom: 1, panX: 0, panY: 0 },
+  cropEdit: null,           // {id, rect:{x,y,w,h}} normalised inside the current crop
+  guides: [],               // active snap guides [{axis:'x'|'y', pos}] in mm
+  hover: null,
+  msg: '',
+  build: '—',
+  path: null,               // current project path
+  saveTimer: null,
+  listening: new Set(),
+};
+
+export function uid(prefix = 'l') {
+  return prefix + Math.random().toString(36).slice(2, 9);
+}
+
+export function newDoc(w = 180, h = 120) {
+  return { version: 1, widthMm: w, heightMm: h, background: '#ffffff', layers: [] };
+}
+
+export function layerDefaults(type, extra = {}) {
+  const base = {
+    id: uid(), type, name: type, x: 0, y: 0, w: 40, h: 30, rot: 0,
+    opacity: 1, blend: 'normal', visible: true, locked: false,
+  };
+  const map = {
+    image: {
+      name: 'Image', assetId: null, crop: { x: 0, y: 0, w: 1, h: 1 },
+      vignette: { on: false, mode: 'mask', shape: 'ellipse', cx: 0.5, cy: 0.5, r: 0.9, feather: 0.35, invert: false, amount: 0.65 },
+      border: { on: false, color: '#111318', w: 0.3 },
+    },
+    rect: { name: 'Rectangle', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: 0.35, dash: 0, radius: 0 },
+    ellipse: { name: 'Ellipse', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: 0.35, dash: 0 },
+    line: { name: 'Line', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'none', head: 2.2 },
+    arrow: { name: 'Arrow', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'end', head: 2.2 },
+    text: { name: 'Text', text: 'Text', sizePt: 8, family: FONTS[0].id, bold: false, italic: false, color: '#111318', align: 'left', lh: 1.25 },
+    label: { name: 'Label', text: 'a', sizePt: 12, color: '#111318', bold: true, boxed: false, boxColor: '#ffffff' },
+    scalebar: { name: 'Scale bar', w: 10, h: 1.1, color: '#111318', label: '5 µm', labelSizePt: 7, ticks: true },
+  };
+  const l = Object.assign(base, map[type] || {}, extra);
+  if (type === 'line' || type === 'arrow') {
+    l.x = Math.min(l.x1, l.x2); l.y = Math.min(l.y1, l.y2);
+    l.w = Math.abs(l.x2 - l.x1); l.h = Math.abs(l.y2 - l.y1);
+  }
+  return l;
+}
+
+// ------------------------------------------------------------------ geometry
+export function layerCenter(L) {
+  if (L.type === 'line' || L.type === 'arrow') {
+    return { x: (L.x1 + L.x2) / 2, y: (L.y1 + L.y2) / 2 };
+  }
+  return { x: L.x + L.w / 2, y: L.y + L.h / 2 };
+}
+export function layerSize(L) {
+  if (L.type === 'line' || L.type === 'arrow') {
+    return { w: Math.abs(L.x2 - L.x1), h: Math.abs(L.y2 - L.y1) };
+  }
+  return { w: L.w, h: L.h };
+}
+export function rotPt(p, c, deg) {
+  const a = (deg || 0) * Math.PI / 180, s = Math.sin(a), co = Math.cos(a);
+  const dx = p.x - c.x, dy = p.y - c.y;
+  return { x: c.x + dx * co - dy * s, y: c.y + dx * s + dy * co };
+}
+export function invRotPt(p, c, deg) {
+  return rotPt(p, c, -(deg || 0));
+}
+export function layerCorners(L) {
+  const c = layerCenter(L), sz = layerSize(L);
+  const hw = sz.w / 2, hh = sz.h / 2;
+  const pts = [
+    { x: c.x - hw, y: c.y - hh }, { x: c.x + hw, y: c.y - hh },
+    { x: c.x + hw, y: c.y + hh }, { x: c.x - hw, y: c.y + hh },
+  ];
+  return pts.map(p => rotPt(p, c, L.rot));
+}
+export function layerBBox(L) {
+  if (L.type === 'line' || L.type === 'arrow') {
+    return {
+      x: Math.min(L.x1, L.x2), y: Math.min(L.y1, L.y2),
+      w: Math.abs(L.x2 - L.x1), h: Math.abs(L.y2 - L.y1),
+    };
+  }
+  return { x: L.x, y: L.y, w: L.w, h: L.h };
+}
+
+// does a doc-space point hit the layer?  tol in mm
+export function hitLayer(L, pt, tol = 1.2) {
+  if (!L.visible || L.locked) return false;
+  if (L.type === 'line' || L.type === 'arrow') {
+    return distToSeg(pt, { x: L.x1, y: L.y1 }, { x: L.x2, y: L.y2 }) <= Math.max(tol, L.strokeW * 1.4);
+  }
+  const c = layerCenter(L);
+  const p = invRotPt(pt, c, L.rot);
+  const left = L.x, top = L.y, right = L.x + L.w, bottom = L.y + L.h;
+  const inside = p.x >= left && p.x <= right && p.y >= top && p.y <= bottom;
+  if (!inside) return false;
+  if (L.type === 'ellipse') {
+    const rx = Math.max(L.w / 2, 1e-3), ry = Math.max(L.h / 2, 1e-3);
+    const ex = (p.x - (L.x + rx)) / rx, ey = (p.y - (L.y + ry)) / ry;
+    const d = ex * ex + ey * ey;
+    if (L.fillOn) return d <= 1.02;
+    return Math.abs(Math.sqrt(d) - 1) * Math.min(rx, ry) <= Math.max(tol, L.strokeW * 2);
+  }
+  if ((L.type === 'rect') && !L.fillOn) {
+    const m = Math.max(tol, L.strokeW * 2);
+    const nearEdge = Math.min(Math.abs(p.x - left), Math.abs(p.x - right), Math.abs(p.y - top), Math.abs(p.y - bottom)) <= m;
+    return nearEdge;
+  }
+  return true;
+}
+
+export function distToSeg(p, a, b) {
+  const vx = b.x - a.x, vy = b.y - a.y;
+  const len2 = vx * vx + vy * vy;
+  if (len2 < 1e-9) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * vx + (p.y - a.y) * vy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy));
+}
+
+export function topLayerAt(doc, pt, tol = 1.2) {
+  for (let i = doc.layers.length - 1; i >= 0; i--) {
+    if (hitLayer(doc.layers[i], pt, tol)) return doc.layers[i];
+  }
+  return null;
+}
+
+export function findLayer(id) {
+  return state.doc.layers.find(l => l.id === id) || null;
+}
+export function selLayer() {
+  return state.sel ? findLayer(state.sel) : null;
+}
+
+// ------------------------------------------------------------------ mutations
+export function addLayer(L, opts = {}) {
+  if (!opts.noUndo) pushUndo();
+  state.doc.layers.push(L);
+  state.sel = L.id;
+  emit('layers');
+  emit('selection');
+  changed();
+  return L;
+}
+
+export function removeLayer(id) {
+  const i = state.doc.layers.findIndex(l => l.id === id);
+  if (i < 0) return;
+  pushUndo();
+  state.doc.layers.splice(i, 1);
+  if (state.sel === id) state.sel = state.doc.layers.length ? state.doc.layers[Math.min(i, state.doc.layers.length - 1)].id : null;
+  emit('layers'); emit('selection'); changed();
+}
+
+export function duplicateLayer(id) {
+  const L = findLayer(id);
+  if (!L) return;
+  pushUndo();
+  const copy = JSON.parse(JSON.stringify(L));
+  copy.id = uid();
+  copy.x += 3; copy.y += 3;
+  if (copy.x1 !== undefined) { copy.x1 += 3; copy.x2 += 3; copy.y1 += 3; copy.y2 += 3; }
+  copy.name = L.name + ' copy';
+  const i = state.doc.layers.findIndex(l => l.id === id);
+  state.doc.layers.splice(i + 1, 0, copy);
+  state.sel = copy.id;
+  emit('layers'); emit('selection'); changed();
+}
+
+export function moveLayer(id, delta) {
+  const i = state.doc.layers.findIndex(l => l.id === id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= state.doc.layers.length) return;
+  pushUndo();
+  const [l] = state.doc.layers.splice(i, 1);
+  state.doc.layers.splice(j, 0, l);
+  emit('layers'); changed();
+}
+
+export function setLayerOrder(ids) {
+  pushUndo();
+  const map = new Map(state.doc.layers.map(l => [l.id, l]));
+  const next = ids.map(id => map.get(id)).filter(Boolean);
+  if (next.length !== state.doc.layers.length) return;
+  state.doc.layers = next;
+  emit('layers'); changed();
+}
+
+export function reorderLayer(id, toIndex) {
+  const i = state.doc.layers.findIndex(l => l.id === id);
+  if (i < 0) return;
+  pushUndo();
+  const [l] = state.doc.layers.splice(i, 1);
+  const t = Math.max(0, Math.min(state.doc.layers.length, toIndex));
+  state.doc.layers.splice(t, 0, l);
+  emit('layers'); changed();
+}
+
+export function select(id) {
+  if (state.sel === id) return;
+  state.sel = id;
+  state.cropEdit = null;
+  emit('selection');
+}
+
+// ------------------------------------------------------------------ undo
+const undoStack = [];
+const redoStack = [];
+let gestureSnap = null;
+
+export function docJSON() {
+  return JSON.stringify(state.doc);
+}
+function restore(json) {
+  state.doc = JSON.parse(json);
+  if (state.sel && !findLayer(state.sel)) state.sel = null;
+  state.cropEdit = null;
+  emit('doc'); emit('layers'); emit('selection'); changed();
+}
+export function pushUndo() {
+  undoStack.push(docJSON());
+  if (undoStack.length > 120) undoStack.shift();
+  redoStack.length = 0;
+  emit('history');
+}
+// Begin/end a continuous gesture (drag) — only one undo entry per gesture.
+export function beginGesture() { gestureSnap = docJSON(); }
+export function endGesture(changedFlag = true) {
+  if (!gestureSnap) return;
+  if (changedFlag && gestureSnap !== docJSON()) {
+    undoStack.push(gestureSnap);
+    if (undoStack.length > 120) undoStack.shift();
+    redoStack.length = 0;
+    emit('history');
+  }
+  gestureSnap = null;
+}
+export function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(docJSON());
+  restore(undoStack.pop());
+  emit('history');
+  toast('Undo');
+}
+export function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(docJSON());
+  restore(redoStack.pop());
+  emit('history');
+  toast('Redo');
+}
+export function canUndo() { return undoStack.length > 0; }
+export function canRedo() { return redoStack.length > 0; }
+
+// ------------------------------------------------------------------ events
+export function on(evt, fn) {
+  (state._handlers ||= {})[evt] ||= [];
+  state._handlers[evt].push(fn);
+}
+export function emit(evt, data) {
+  const hs = state._handlers?.[evt];
+  if (hs) for (const fn of hs) fn(data);
+}
+export function changed() {
+  state.dirty = true;
+  emit('change');
+  scheduleAutosave();
+}
+
+export function toast(msg, ms = 2200) {
+  state.msg = msg;
+  emit('toast', msg);
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { state.msg = ''; emit('toast', ''); }, ms);
+}
+
+// autosave to disk (backend keeps it out of localStorage's 5 MB)
+export function scheduleAutosave() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(async () => {
+    try {
+      await fetch('/api/autosave', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ doc: serializeDoc() }),
+      });
+    } catch (_) { /* offline is fine, the session stays in memory */ }
+  }, 900);
+}
+
+// Serialise with the assets actually used, so the file is self-contained.
+export function serializeDoc() {
+  const assets = {};
+  for (const L of state.doc.layers) {
+    if (L.type === 'image' && L.assetId && state.assets.has(L.assetId) && !assets[L.assetId]) {
+      const a = state.assets.get(L.assetId);
+      assets[L.assetId] = { dataUrl: a.dataUrl, width: a.width, height: a.height, name: a.name, path: a.path, dpi: a.dpi };
+    }
+  }
+  return { app: 'FigureLab', version: 1, build: state.build, doc: state.doc, assets, path: state.path };
+}
