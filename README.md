@@ -74,10 +74,32 @@ screen and in the SVG.
 centre (Shift snaps to 15°). Moving snaps to the page edges/centre and to other layers'
 edges/centres, with magenta guides; hold Alt to defeat snapping.
 
+**Typography** — text layers understand a small TeX subset: `x^{2}` and `x_{1}` for
+sub/superscripts, `\frac{a}{b}` for stacked fractions, and macros for Greek and operators
+(`\alpha \Delta \mu \pm \times \approx \leq \rightarrow \infty` …). Unicode works too.
+The layout is computed once and reused by the canvas, the SVG writer and the PDF writer, so
+all three agree.
+
+**Symbols** — `Ω Symbols` opens a palette of significance marks, markers, Greek, math and unit
+symbols, twelve arrow glyphs, numbered callouts (1–9) and ready-made dashed regions. Click to
+place at the cursor.
+
+**Icon library** — `Icons…` searches 150 000+ open SVG icons (Iconify, through the local
+backend) and inserts the chosen one as a real vector layer you can tint, scale and rotate.
+`Import SVG file…` (or dropping a `.svg` on the page) adds your own. Imported icons stay vector
+in SVG and PDF exports.
+
 **Export** — `Export…`:
 - PNG at 150 / 300 / 600 / 1200 dpi, white or transparent background.
 - SVG in millimetres, with text and shapes as real vector elements; images are embedded,
   and only cropped/vignetted images are rasterised (at the chosen dpi).
+- **PDF** — single page, true vector text with the standard fonts (Helvetica / Times /
+  Courier) and the built-in Symbol font for Greek. Images are embedded as JPEG with an alpha
+  mask where needed. A text layer whose glyphs fall outside those fonts (≈, →, ∞, CJK) is
+  embedded as a 600-dpi image instead of printing a `?`.
+- **TIFF 8-bit** — RGB, LZW, with the dpi tag. **TIFF 16-bit** — greyscale in a 16-bit
+  container (the canvas is 8-bit, so values are scaled ×257; the UI says so rather than
+  implying extra precision).
 
 **Project files** — `.figurelab` JSON with the images embedded, so a project is a single
 portable file. Save/Open use native dialogs. The session autosaves continuously and is
@@ -94,7 +116,7 @@ restored on the next launch.
 | `⌘Z` / `⇧⌘Z` | undo / redo | `⌘D` | duplicate layer |
 | `⌘S` | save project | `⌫` | delete layer |
 | `[` `]` | send back / bring forward | arrows | nudge (Shift = 1 mm) |
-| plain wheel | scroll the page | | |
+| `⌘/Ctrl wheel` | zoom at cursor | plain wheel | scroll the page |
 
 ## Layout of the code
 
@@ -105,7 +127,10 @@ app/static/js/assets.js     image loading + the vignette compositing cache
 app/static/js/render.js     page, layers, rulers, snap guides, selection chrome, export render
 app/static/js/interact.js   pointer tools: move/resize/rotate/crop/create, snapping, zoom/pan
 app/static/js/inspector.js  layers panel + per-type property groups
-app/static/js/export.js     PNG/SVG writers
+app/static/js/export.js     PNG/SVG/PDF/TIFF writers (dispatch + scene → SVG)
+app/static/js/pdf.js        dependency-free PDF 1.4 writer (paths, standard fonts, images)
+app/static/js/richtext.js   sub/superscript + TeX-subset parser and layout (canvas/SVG/PDF)
+app/static/js/symbols.js    symbol palette, numbered callouts, icon library + SVG import
 app/static/js/probe.js      verification harness (synthetic gestures + pixel assertions)
 samples/                    synthetic AFM map, fluorescence micrograph (+16-bit TIFF), a plot
 tools/make_samples.py       regenerates samples/
@@ -127,7 +152,10 @@ It drives real pointer gestures on the canvas and asserts the results: shape cre
 geometry, move, resize with a fixed anchor, rotation, fill and opacity pixels, undo/redo,
 text metrics, crop arithmetic (50 % crop must yield exactly half the millimetres), vignette
 alpha at centre vs corner, inverted vignette, PNG export dimensions at 300 dpi, white page,
-SVG structure, and snapping to page edges.
+SVG structure, snapping to page edges, arrow heads and bend handles, rich-text measurement
+(scripts + fractions), Greek macro ink, callouts, an imported icon's ink and vector output,
+PDF structure (header, page tree, MediaBox in points, vector text ops) and both TIFF modes
+through the backend.
 
 ```
 ./tools/check-modules.sh     # after editing JS: every module must parse as ESM
