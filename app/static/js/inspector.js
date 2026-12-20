@@ -6,7 +6,7 @@ import {
 } from './model.js';
 import { draw, syncTextMetrics } from './render.js';
 import { enterCrop, applyCrop, cancelCrop, setTool } from './interact.js';
-import { thumbUrl, getAsset, placementSize } from './assets.js';
+import { thumbUrl, getAsset, placementSize, retintSvgAsset } from './assets.js';
 
 const $ = sel => document.querySelector(sel);
 const h = (tag, cls, text) => {
@@ -347,6 +347,16 @@ export function renderInspector() {
       ta.value = L.text ?? '';
       ta.addEventListener('input', () => { L.text = ta.value; syncTextMetrics(L); changed(); draw(); });
       b.append(ta);
+      const hint = h('div', 'insp-empty');
+      hint.style.padding = '2px 0 0';
+      hint.style.fontSize = '10.5px';
+      hint.textContent = 'x^{2} superscript · x_{1} subscript · \\alpha, \\Delta, \\pm, \\times, \\approx · \\frac{a}{b}';
+      b.append(hint);
+      const sup = h('button', 'btn ghost grow', 'x²');
+      sup.addEventListener('click', () => { L.text = (L.text || '') + '^{2}'; syncTextMetrics(L); changed(); draw(); emit('selection'); });
+      const sub = h('button', 'btn ghost grow', 'x₁');
+      sub.addEventListener('click', () => { L.text = (L.text || '') + '_{1}'; syncTextMetrics(L); changed(); draw(); emit('selection'); });
+      b.append(pair(sup, sub));
       b.append(unitRow('Size', numInput({ value: L.sizePt, step: 0.5, min: 3, max: 96, onInput: v => { L.sizePt = v; syncTextMetrics(L); changed(); } }), 'pt'));
       b.append(row('Font', selectInput(FONTS.map(f => ({ value: f.id, label: f.label })), L.family, v => { L.family = v; syncTextMetrics(L); changed(); })));
       b.append(row('Style', seg([{ value: 'regular', label: 'Aa' }, { value: 'bold', label: 'B' }, { value: 'italic', label: 'I' }],
@@ -378,6 +388,63 @@ export function renderInspector() {
       b.append(unitRow('Label size', numInput({ value: L.labelSizePt, step: 0.5, min: 3, max: 48, onInput: v => { L.labelSizePt = v; changed(); } }), 'pt'));
       b.append(row('Colour', colorInput(L.color, c => { L.color = c; changed(); })));
       b.append(checkbox('End ticks', L.ticks, val => { L.ticks = val; changed(); emit('selection'); }));
+    }));
+  }
+
+  // ---- numbered callout
+  if (L.type === 'callout') {
+    body.append(group('Callout', b => {
+      b.append(row('Number', textInput(String(L.n ?? ''), v => { L.n = v; changed(); })));
+      b.append(row('Shape', seg([{ value: 'circle', label: 'Circle' }, { value: 'square', label: 'Square' }], L.shape,
+        v => { L.shape = v; changed(); emit('selection'); })));
+      b.append(unitRow('Size', numInput({ value: Math.min(L.w, L.h), step: 0.5, min: 2, max: 40,
+        onInput: v => { L.w = v; L.h = v; changed(); } }), 'mm'));
+      b.append(row('Fill', checkbox('', L.fillOn !== false, v => { L.fillOn = v; changed(); emit('selection'); }),
+        colorInput(L.fill || '#ffffff', c => { L.fill = c; changed(); })));
+      b.append(row('Stroke', checkbox('', L.strokeOn !== false, v => { L.strokeOn = v; changed(); emit('selection'); }),
+        colorInput(L.stroke || '#111318', c => { L.stroke = c; changed(); })));
+      b.append(unitRow('Width', numInput({ value: (L.strokeW || 0.4) * MM_TO_PT, step: 0.25, min: 0, max: 20,
+        onInput: v => { L.strokeW = v * PT_TO_MM; changed(); } }), 'pt'));
+      b.append(row('Text', colorInput(L.color || '#111318', c => { L.color = c; changed(); })));
+    }));
+  }
+
+  // ---- imported svg icon
+  if (L.type === 'svg') {
+    const a = getAsset(L);
+    body.append(group('Icon', b => {
+      const info = h('div', 'insp-empty');
+      info.style.padding = '0';
+      info.textContent = a ? `SVG · ${Math.round(a.width)} × ${Math.round(a.height)} units` : 'missing SVG source';
+      b.append(info);
+      b.append(row('Tint', colorInput(L.color || '#111318', async c => {
+        L.color = c;
+        await retintSvgAsset(L.assetId, c);
+        changed(); draw();
+      })));
+      b.append(unitRow('Width', numInput({ value: L.w, step: 0.5, min: 1, max: 200,
+        onInput: v => {
+          const ar = a && a.width ? a.height / a.width : L.h / Math.max(L.w, 1e-6);
+          L.w = v; L.h = Math.max(1, v * ar); changed();
+        } }), 'mm'));
+      b.append(pair(
+        btn('Square', () => { pushUndo(); const s = Math.min(L.w, L.h); L.w = s; L.h = s; changed(); draw(); emit('selection'); }),
+        btn('Reset', () => {
+          if (!a) return;
+          pushUndo();
+          const ar = a.width ? a.height / a.width : 1;
+          L.w = 18; L.h = Math.max(4, 18 * ar);
+          L.x = state.doc.widthMm / 2 - L.w / 2; L.y = state.doc.heightMm / 2 - L.h / 2;
+          changed(); draw(); emit('selection');
+        }),
+      ));
+      b.append(row('Frame', checkbox('', !!(L.border && L.border.on), v => {
+        if (!L.border) L.border = { on: false, color: '#111318', w: 0.3 };
+        L.border.on = v; changed(); emit('selection');
+      }), colorInput((L.border && L.border.color) || '#111318', c => {
+        if (!L.border) L.border = { on: true, color: c, w: 0.3 };
+        L.border.color = c; changed();
+      })));
     }));
   }
 
@@ -440,6 +507,7 @@ function syncCropButtons(_on) { /* crop actions live in the Crop group */ }
 // ------------------------------------------------------------------ layer list
 const TYPE_GLYPH = {
   rect: '▭', ellipse: '◯', line: '╱', arrow: '↗', text: 'T', label: 'a', scalebar: '▬', image: '',
+  callout: '①', svg: '◈',
 };
 
 export function renderLayers() {

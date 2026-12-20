@@ -20,6 +20,11 @@
     <button id="btnSaveProject" class="btn ghost" title="Save project (⌘S)">Save</button>
   </div>
 
+  <div class="group">
+    <button id="btnSymbols" class="btn ghost" title="Symbols, markers, callouts, dashed regions">Ω Symbols</button>
+    <button id="btnIcons" class="btn ghost" title="SVG icon library (search online or import a file)">Icons…</button>
+  </div>
+
   <div class="group pagegroup">
     <span class="lbl">Page</span>
     <input id="pageW" class="num" type="number" min="10" max="500" step="1" value="180" /> <span class="dim">×</span>
@@ -120,9 +125,12 @@
   <div id="exportModal" class="modal hidden">
     <h2>Export figure</h2>
     <div class="mrow"><label>Format</label>
-      <div class="seg" id="fmtSeg">
-        <button data-fmt="png" class="on">PNG (raster)</button>
-        <button data-fmt="svg">SVG (vector + raster)</button>
+      <div class="seg wrap" id="fmtSeg">
+        <button data-fmt="png" class="on">PNG</button>
+        <button data-fmt="pdf">PDF</button>
+        <button data-fmt="tiff8">TIFF 8-bit</button>
+        <button data-fmt="tiff16">TIFF 16-bit</button>
+        <button data-fmt="svg">SVG</button>
       </div>
     </div>
     <div class="mrow" id="dpiRow"><label>Resolution</label>
@@ -146,6 +154,28 @@
       <button id="btnExportDownload" class="btn ghost">Download</button>
       <button id="btnExportSave" class="btn accent">Save to disk…</button>
     </div>
+  </div>
+
+  <div id="symbolsModal" class="modal wide hidden">
+    <h2>Symbols</h2>
+    <div class="mnote" style="margin-top:-6px">Click to place at the cursor. Text symbols are text layers, so they stay editable and vector.</div>
+    <div id="symbolsBody" class="symbols"></div>
+    <div class="mfoot"><button class="btn" onclick="document.querySelector('#modalBack').classList.add('hidden')">Close</button></div>
+  </div>
+
+  <div id="iconsModal" class="modal wide hidden">
+    <h2>Icon library</h2>
+    <div class="row" style="gap:8px;margin-bottom:10px">
+      <input id="iconsQuery" class="text" placeholder="search 150 000+ SVG icons — arrow, cell, flask, molecule, bacterium" />
+      <button id="iconsSearchBtn" class="btn">Search</button>
+    </div>
+    <div class="row" style="gap:8px;margin-bottom:10px">
+      <button id="iconsImportBtn" class="btn ghost">Import SVG file…</button>
+      <span class="mnote" style="margin:0">Imported SVGs stay vector in SVG/PDF exports.</span>
+    </div>
+    <div id="iconsCount" class="mnote" style="margin:2px 0 4px"></div>
+    <div id="iconsResults" class="iconsgrid"></div>
+    <div class="mfoot"><button class="btn" onclick="document.querySelector('#modalBack').classList.add('hidden')">Close</button></div>
   </div>
 
   <div id="helpModal" class="modal hidden">
@@ -177,6 +207,7 @@
 </div>
 
 <input id="filePicker" type="file" accept="image/*" multiple hidden />
+<input id="iconFilePicker" type="file" accept=".svg,image/svg+xml" multiple hidden />
 <script type="module" src="/static/js/main.js?v=0.1.0"></script>
 </body>
 </html>

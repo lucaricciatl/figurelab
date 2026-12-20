@@ -24,6 +24,33 @@ export async function saveBase64(base64, defaultName, prompt = 'Save figure') {
   return post('/api/save-file', { base64, defaultName, prompt });
 }
 
+export async function saveTiff({ base64, bits, dpi, defaultName, prompt, download }) {
+  return post('/api/save-tiff', { base64, bits, dpi, defaultName, prompt, download });
+}
+
+export async function svgSearch(q, limit = 48) {
+  try {
+    const r = await fetch(`/api/svg/search?q=${encodeURIComponent(q)}&limit=${limit}`);
+    return await r.json();
+  } catch (e) { return { ok: false, error: String(e) }; }
+}
+
+export async function svgFetch(name) {
+  try {
+    const r = await fetch(`/api/svg/fetch?name=${encodeURIComponent(name)}`);
+    return await r.json();
+  } catch (e) { return { ok: false, error: String(e) }; }
+}
+
+export async function pickSvgPaths() {
+  const j = await post('/api/pick-svg', {});
+  return j.ok ? j.paths : [];
+}
+
+export async function readTextFile(path) {
+  return post('/api/read-text', { path });
+}
+
 export async function saveProjectBlob(blob, defaultName, path) {
   return post('/api/save-project', { doc: blob, defaultName, path });
 }

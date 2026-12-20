@@ -4,6 +4,7 @@ import {
   hitLayer, selLayer, rotPt, curveCtrl, curvePointAt,
 } from './model.js';
 import { getAsset, vignetteCanvas } from './assets.js';
+import { drawRich, layoutRich } from './richtext.js';
 
 export const els = {};
 export const canvasState = { cv: null, ctx: null, w: 0, h: 0, dpr: 1 };
@@ -36,18 +37,12 @@ export function fitCanvas() {
 let measureCtx = null;
 export function syncTextMetrics(L) {
   if (L.type !== 'text' && L.type !== 'label') return;
-  if (!measureCtx) {
-    const c = document.createElement('canvas');
-    measureCtx = c.getContext('2d');
-  }
   const sizeMm = Math.max(0.2, (L.sizePt || 8) * PT_TO_MM);
-  measureCtx.font = fontString(L, sizeMm);
-  const lines = String(L.text ?? '').split('\n');
-  let w = 0;
-  for (const line of lines) w = Math.max(w, measureCtx.measureText(line || ' ').width);
+  const fam = L.family || 'Helvetica, "Helvetica Neue", Arial, sans-serif';
   const lh = L.type === 'label' ? 1.15 : (L.lh || 1.25);
-  L._w = Math.max(w, sizeMm * 0.35);
-  L._h = lines.length * sizeMm * lh;
+  const lay = layoutRich(L.text, fam, L.bold, L.italic, lh);
+  L._w = Math.max(lay.w * sizeMm, sizeMm * 0.35);
+  L._h = Math.max(lay.h * sizeMm, sizeMm * 0.5);
   L.w = L._w;
   L.h = L._h;
 }
@@ -116,16 +111,43 @@ function paintShape(ctx, L) {
 function paintText(ctx, L) {
   const sizeMm = Math.max(0.2, (L.sizePt || 8) * PT_TO_MM);
   syncTextMetrics(L);
-  ctx.font = fontString(L, sizeMm);
-  ctx.textBaseline = 'top';
+  const fam = L.family || 'Helvetica, "Helvetica Neue", Arial, sans-serif';
+  drawRich(ctx, L.text, sizeMm, fam, L.bold, L.italic, L.color || '#111', L.lh || 1.25);
+}
+
+function paintCallout(ctx, L) {
+  ctx.beginPath();
+  if (L.shape === 'square') ctx.rect(0, 0, L.w, L.h);
+  else ctx.ellipse(L.w / 2, L.h / 2, Math.max(0.01, L.w / 2), Math.max(0.01, L.h / 2), 0, 0, Math.PI * 2);
+  if (L.fillOn !== false) { ctx.fillStyle = L.fill || '#fff'; ctx.fill(); }
+  if (L.strokeOn && L.strokeW > 0) {
+    ctx.lineWidth = L.strokeW; ctx.strokeStyle = L.stroke || '#111'; ctx.stroke();
+  }
+  const s = Math.min(L.w, L.h) * 0.60;
+  ctx.font = `${L.bold ? '700' : '400'} ${s}px Helvetica, "Helvetica Neue", Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.fillStyle = L.color || '#111';
-  const lh = (L.lh || 1.25) * sizeMm;
-  const lines = String(L.text ?? '').split('\n');
-  let align = 'left', ax = 0;
-  if (L.align === 'center') { align = 'center'; ax = L._w / 2; }
-  if (L.align === 'right') { align = 'right'; ax = L._w; }
-  ctx.textAlign = align;
-  lines.forEach((line, i) => ctx.fillText(line, ax, i * lh));
+  ctx.fillText(String(L.n ?? ''), L.w / 2, L.h / 2 + s * 0.02);
+}
+
+function paintSvg(ctx, L) {
+  const a = getAsset(L);
+  if (!a || !a.img) {
+    ctx.fillStyle = 'rgba(255,255,255,.06)';
+    ctx.fillRect(0, 0, L.w, L.h);
+    return;
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(a.img, 0, 0, L.w, L.h);
+  if (L.border && L.border.on) {
+    ctx.save();
+    ctx.strokeStyle = L.border.color || '#111';
+    ctx.lineWidth = Math.max(0.02, L.border.w ?? 0.3);
+    ctx.strokeRect(0, 0, L.w, L.h);
+    ctx.restore();
+  }
 }
 
 function paintLabel(ctx, L) {
@@ -246,6 +268,8 @@ export function paintLayer(ctx, L) {
     case 'text': paintText(ctx, L); break;
     case 'label': paintLabel(ctx, L); break;
     case 'scalebar': paintScaleBar(ctx, L); break;
+    case 'callout': paintCallout(ctx, L); break;
+    case 'svg': paintSvg(ctx, L); break;
     default: break;
   }
   ctx.restore();
@@ -582,6 +606,25 @@ export function renderToCanvas(dpi, opts = {}) {
     if (L.type === 'text' || L.type === 'label') syncTextMetrics(L);
     paintLayer(ctx, L);
   }
+  ctx.restore();
+  return c;
+}
+
+// Rasterise one layer at `dpi` into its own w x h box (any layer type).
+export function rasterLayerToCanvas(L, dpi = 300) {
+  const ppm = dpi / 25.4;
+  const sz = layerSize(L);
+  const W = Math.max(1, Math.round(sz.w * ppm)), H = Math.max(1, Math.round(sz.h * ppm));
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.save();
+  ctx.scale(ppm, ppm);
+  if (L.type === 'line' || L.type === 'arrow') {
+    ctx.translate(-layerBBox(L).x, -layerBBox(L).y);
+  }
+  paintLayer(ctx, { ...L, x: L.type === 'line' || L.type === 'arrow' ? L.x : 0,
+    y: L.type === 'line' || L.type === 'arrow' ? L.y : 0, rot: 0, opacity: 1, blend: 'normal' });
   ctx.restore();
   return c;
 }

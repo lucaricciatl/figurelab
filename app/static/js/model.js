@@ -63,6 +63,11 @@ export function layerDefaults(type, extra = {}) {
     text: { name: 'Text', text: 'Text', sizePt: 8, family: FONTS[0].id, bold: false, italic: false, color: '#111318', align: 'left', lh: 1.25 },
     label: { name: 'Label', text: 'a', sizePt: 12, color: '#111318', bold: true, boxed: false, boxColor: '#ffffff' },
     scalebar: { name: 'Scale bar', w: 10, h: 1.1, color: '#111318', label: '5 µm', labelSizePt: 7, ticks: true },
+    callout: {
+      name: 'Callout', n: 1, shape: 'circle', w: 6, h: 6, fill: '#ffffff', fillOn: true,
+      stroke: '#111318', strokeOn: true, strokeW: 0.4, color: '#111318', bold: true,
+    },
+    svg: { name: 'Icon', assetId: null, svg: '', color: '', w: 12, h: 12 },
   };
   const l = Object.assign(base, map[type] || {}, extra);
   if (type === 'line' || type === 'arrow') {
@@ -158,14 +163,14 @@ export function hitLayer(L, pt, tol = 1.2) {
   const left = L.x, top = L.y, right = L.x + L.w, bottom = L.y + L.h;
   const inside = p.x >= left && p.x <= right && p.y >= top && p.y <= bottom;
   if (!inside) return false;
-  if (L.type === 'ellipse') {
+  if (L.type === 'ellipse' || (L.type === 'callout' && L.shape !== 'square')) {
     const rx = Math.max(L.w / 2, 1e-3), ry = Math.max(L.h / 2, 1e-3);
     const ex = (p.x - (L.x + rx)) / rx, ey = (p.y - (L.y + ry)) / ry;
     const d = ex * ex + ey * ey;
-    if (L.fillOn) return d <= 1.02;
+    if (L.fillOn !== false) return d <= 1.02;
     return Math.abs(Math.sqrt(d) - 1) * Math.min(rx, ry) <= Math.max(tol, L.strokeW * 2);
   }
-  if ((L.type === 'rect') && !L.fillOn) {
+  if (L.type === 'rect' && !L.fillOn) {
     const m = Math.max(tol, L.strokeW * 2);
     const nearEdge = Math.min(Math.abs(p.x - left), Math.abs(p.x - right), Math.abs(p.y - top), Math.abs(p.y - bottom)) <= m;
     return nearEdge;

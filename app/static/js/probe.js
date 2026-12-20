@@ -4,6 +4,8 @@ import { state, newDoc, layerCenter, undo, redo, curvePointAt, hitLayer, layerBB
 import { draw, docToScreen, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry } from './render.js';
 import { fitPage, enterCrop, applyCrop, setTool } from './interact.js';
 import { buildSVG } from './export.js';
+import { buildPDF } from './pdf.js';
+import { insertSymbol, placeSvg } from './symbols.js';
 
 const results = [];
 const cv = () => document.querySelector('#cv');
@@ -238,6 +240,92 @@ export async function run() {
   check('L9 svg: quadratic path + open head polyline', /Q /.test(svgOpen) && /<polyline /.test(svgOpen),
     { q: (svgOpen.match(/Q /g) || []).length, polyline: (svgOpen.match(/<polyline /g) || []).length });
   check('L10 svg: solid tip polygon', /<polygon /.test(svgTri), { polygons: (svgTri.match(/<polygon /g) || []).length });
+
+  // ---------------------------------------------------------------- M. rich text
+  setTool('text');
+  drag(S2D(20, 70), S2D(20, 70));
+  const TX = state.doc.layers[state.doc.layers.length - 1];
+  TX.text = 'R_{q} = 2.4 nm^{2}';
+  TX.sizePt = 10;
+  syncTextMetrics(TX);
+  const wScripts = TX.w;
+  const plain = { ...TX, text: 'Rq = 2.4 nm2' };
+  syncTextMetrics(plain);
+  check('M1 scripts parse and measure', TX.w > 4 && TX.h > 2 && Math.abs(wScripts - plain.w) > 0.2,
+    { withScripts: +wScripts.toFixed(2), plain: +plain.w.toFixed(2), h: +TX.h.toFixed(2) });
+
+  TX.text = 'a \\frac{1}{2} b';
+  syncTextMetrics(TX);
+  const fracH = TX.h;
+  TX.text = 'ab';
+  syncTextMetrics(TX);
+  check('M2 fraction lays out taller than plain text', fracH > TX.h * 1.05,
+    { fracH: +fracH.toFixed(2), plainH: +TX.h.toFixed(2) });
+
+  TX.text = '\\Delta z = 12 \\pm 3 nm';   // Greek + pm through the macro table
+  syncTextMetrics(TX); draw();
+  const shotText = renderToCanvas(300, { transparent: false });
+  const txInk = (() => {
+    const box = shotText.getContext('2d').getImageData(
+      Math.round(TX.x * 11.811), Math.round(TX.y * 11.811),
+      Math.max(2, Math.round(TX.w * 11.811)), Math.max(2, Math.round(TX.h * 11.811))).data;
+    let dark = 0;
+    for (let i = 0; i < box.length; i += 4) if (box[i] < 120) dark++;
+    return dark;
+  })();
+  check('M3 Greek macros render ink', txInk > 120, { darkPx: txInk, text: TX.text });
+
+  // ---------------------------------------------------------------- N. callout + icon
+  const beforeCallout = state.doc.layers.length;
+  insertSymbol({ kind: 'callout', value: 3 });
+  const CO = state.doc.layers[state.doc.layers.length - 1];
+  check('N1 callout layer added', state.doc.layers.length === beforeCallout + 1 && CO.type === 'callout' && CO.n === 3,
+    { type: CO.type, n: CO.n, w: CO.w });
+  check('N2 callout hit-tests inside its circle', hitLayer(CO, { x: CO.x + CO.w / 2, y: CO.y + CO.h / 2 }, 0.2));
+
+  const iconRes = await (await fetch('/api/svg/fetch?name=mdi:arrow-up-bold')).json();
+  let ICON = null;
+  if (iconRes.ok) {
+    ICON = await placeSvg(iconRes.svg, 'arrow-up');
+    const shotIcon = renderToCanvas(200, { transparent: false });
+    const box = shotIcon.getContext('2d').getImageData(
+      Math.round(ICON.x * 7.874), Math.round(ICON.y * 7.874),
+      Math.max(2, Math.round(ICON.w * 7.874)), Math.max(2, Math.round(ICON.h * 7.874))).data;
+    let dark = 0;
+    for (let i = 0; i < box.length; i += 4) if (box[i] < 120) dark++;
+    check('N3 imported SVG becomes a vector layer with visible ink', ICON.type === 'svg' && dark > 40,
+      { type: ICON.type, darkPx: dark, w: +ICON.w.toFixed(1) });
+    const svgOut = buildSVG(300, false);
+    check('N4 svg export inlines the icon as <svg>', /<svg x=/.test(svgOut), { has: /<svg x=/.test(svgOut) });
+  } else {
+    check('N3 imported SVG becomes a vector layer with visible ink', false, iconRes.error || 'offline');
+    check('N4 svg export inlines the icon as <svg>', false, 'skipped: no network');
+  }
+
+  // ---------------------------------------------------------------- O. PDF
+  const pdf = await buildPDF({ dpi: 150 });
+  const head = new TextDecoder('latin1').decode(pdf.bytes.slice(0, 8));
+  const body = new TextDecoder('latin1').decode(pdf.bytes);
+  check('O1 pdf header + page tree', head.startsWith('%PDF-') && body.includes('/Type /Page') &&
+    body.includes('%%EOF'), { head, bytes: pdf.bytes.length });
+  check('O2 pdf has vector text ops and a mediabox in points',
+    /\bBT\b/.test(body) && /Tj/.test(body) && /MediaBox \[0 0 510\.236 340\.157\]/.test(body),
+    { textOps: (body.match(/BT/g) || []).length });
+
+  // ---------------------------------------------------------------- P. TIFF through the backend
+  const png = renderToCanvas(300, { transparent: false }).toDataURL('image/png').split(',')[1];
+  const t8 = await (await fetch('/api/save-tiff', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ base64: png, bits: 8, dpi: 300, download: true }),
+  })).json();
+  const t16 = await (await fetch('/api/save-tiff', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ base64: png, bits: 16, dpi: 300, download: true }),
+  })).json();
+  check('P1 tiff 8-bit round trip', t8.ok && t8.mode === 'RGB' && t8.bytes > 1000, { mode: t8.mode, bytes: t8.bytes });
+  check('P2 tiff 16-bit greyscale container', t16.ok && /I;16/.test(t16.mode || ''), { mode: t16.mode, bytes: t16.bytes });
+  if (t8.ok) sessionStorage.setItem('fl_tiff8', t8.base64.slice(0, 400000));
+  if (t16.ok) sessionStorage.setItem('fl_tiff16', t16.base64.slice(0, 400000));
 
   return { results, passed: results.filter(r => r.pass).length, total: results.length };
 }

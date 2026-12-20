@@ -2,7 +2,9 @@
 import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl } from './model.js';
 import { renderToCanvas, renderLayerRaster, syncTextMetrics, headGeometry } from './render.js';
 import { getAsset } from './assets.js';
-import { saveBase64, blobToBase64, downloadBlob, downloadText } from './io.js';
+import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
+import { richToSVG } from './richtext.js';
+import { buildPDF } from './pdf.js';
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
@@ -34,18 +36,46 @@ function imageHref(L, dpi) {
 function svgText(L) {
   syncTextMetrics(L);
   const sizeMm = Math.max(0.2, (L.sizePt || 8) * PT_TO_MM);
-  const lines = String(L.text ?? '').split('\n');
-  const lh = (L.type === 'label' ? 1.15 : (L.lh || 1.25)) * sizeMm;
-  const anchor = L.align === 'center' ? 'middle' : L.align === 'right' ? 'end' : 'start';
-  const x = L.align === 'center' ? L.x + L._w / 2 : L.align === 'right' ? L.x + L._w : L.x;
-  const fam = (L.family || 'Helvetica, Arial, sans-serif').replace(/"/g, "'");
-  const weight = L.bold ? ' font-weight="700"' : '';
-  const style = L.italic ? ' font-style="italic"' : '';
-  const tspans = lines.map((ln, i) =>
-    `<tspan x="${fmt(x)}" y="${fmt(L.y + i * lh + sizeMm * 0.78)}">${esc(ln)}</tspan>`).join('');
+  const fam = L.family || 'Helvetica, Arial, sans-serif';
+  return richToSVG(L.text, sizeMm, L.x, L.y, fam, L.bold, L.italic, L.color || '#111', L.lh || 1.25, esc).svg;
+}
+
+function svgCallout(L) {
   const c = layerCenter(L);
-  return `<text font-family="${esc(fam)}" font-size="${fmt(sizeMm)}" fill="${L.color || '#111'}"` +
-    `${weight}${style} text-anchor="${anchor}"${rotAttr(L, c.x, c.y)}>${tspans}</text>`;
+  const sz = Math.min(L.w, L.h);
+  const shape = L.shape === 'square'
+    ? `<rect x="${fmt(L.x)}" y="${fmt(L.y)}" width="${fmt(L.w)}" height="${fmt(L.h)}"` +
+      ` fill="${L.fillOn !== false ? L.fill : 'none'}"` +
+      `${L.strokeOn ? ` stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}"` : ''}/>`
+    : `<ellipse cx="${fmt(L.x + L.w / 2)}" cy="${fmt(L.y + L.h / 2)}" rx="${fmt(L.w / 2)}" ry="${fmt(L.h / 2)}"` +
+      ` fill="${L.fillOn !== false ? L.fill : 'none'}"` +
+      `${L.strokeOn ? ` stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}"` : ''}/>`;
+  const s = sz * 0.60;
+  const tw = layoutWidth(String(L.n), L.bold) * s;
+  const txt = `<text x="${fmt(L.x + (L.w - tw) / 2)}" y="${fmt(L.y + L.h / 2 + s * 0.36)}" ` +
+    `font-family="Helvetica, Arial, sans-serif" font-size="${fmt(s)}"` +
+    `${L.bold ? ' font-weight="700"' : ''} fill="${L.color}">${esc(String(L.n))}</text>`;
+  return `<g${rotAttr(L, c.x, c.y)}>${shape}${txt}</g>`;
+}
+
+function layoutWidth(str, bold) {
+  // rough advance for centring a callout digit (Helvetica digit = 0.556 em)
+  let w = 0;
+  for (const ch of String(str)) w += ch === ' ' ? 0.28 : /[0-9]/.test(ch) ? 0.556 : 0.6;
+  return w * (bold ? 1.02 : 1);
+}
+
+function svgIcon(L) {
+  const a = getAsset(L);
+  const svgText = a && a.isSvg ? a.svg : (L.svg || '');
+  if (!svgText) return '';
+  const c = layerCenter(L);
+  const inner = /<svg[^>]*>([\s\S]*)<\/svg>/i.exec(svgText);
+  const vb = /viewBox="([^"]+)"/i.exec(svgText);
+  const body = (inner ? inner[1] : svgText).replace(/currentColor/gi, L.color || '#111318');
+  const viewBox = vb ? vb[1] : `0 0 ${a ? a.width : 100} ${a ? a.height : 100}`;
+  return `<svg x="${fmt(L.x)}" y="${fmt(L.y)}" width="${fmt(L.w)}" height="${fmt(L.h)}" ` +
+    `viewBox="${viewBox}" preserveAspectRatio="none"${rotAttr(L, c.x, c.y)}>${body}</svg>`;
 }
 
 function svgLabel(L) {
@@ -145,8 +175,18 @@ function layerToSVG(L, dpi) {
       return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
     }
     case 'text': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgText(L)}</g>`;
-    case 'label': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgLabel(L)}</g>`;
+    case 'label': {
+      const c = layerCenter(L);
+      const sizeMm = Math.max(0.2, (L.sizePt || 12) * PT_TO_MM);
+      const box = L.boxed
+        ? `<rect x="${fmt(L.x - sizeMm * 0.22)}" y="${fmt(L.y - sizeMm * 0.22)}" width="${fmt(L.w + sizeMm * 0.44)}" height="${fmt(L.h + sizeMm * 0.3)}" fill="${L.boxColor || '#fff'}"/>`
+        : '';
+      const t = richToSVG(L.text || 'a', sizeMm, L.x, L.y, 'Helvetica, Arial, sans-serif', !!L.bold, false, L.color || '#111', 1.15, esc).svg;
+      return `<g${opacityAttr(L)}${blendAttr(L)}>${box}${t}</g>`;
+    }
     case 'scalebar': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgScaleBar(L)}</g>`;
+    case 'callout': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgCallout(L)}</g>`;
+    case 'svg': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgIcon(L)}</g>`;
     default: return '';
   }
 }
@@ -169,7 +209,32 @@ ${body}
 export async function exportFigure({ format = 'png', dpi = 300, transparent = false, filename, mode = 'save' }) {
   const d = state.doc;
   let name = filename || 'figure';
-  name = name.replace(/\.(png|svg)$/i, '');
+  name = name.replace(/\.(png|svg|pdf|tif|tiff)$/i, '');
+
+  if (format === 'pdf') {
+    const { bytes, rasterized } = await buildPDF({ dpi, transparent });
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    name += '.pdf';
+    if (mode === 'download') { downloadBlob(blob, name); return { ok: true, download: true, bytes: bytes.length, rasterized }; }
+    const b64 = await blobToBase64(blob);
+    const res = await saveBase64(b64, name, 'Save figure');
+    return { ...res, name, bytes: bytes.length, rasterized };
+  }
+
+  if (format === 'tiff8' || format === 'tiff16') {
+    const canvas = renderToCanvas(dpi, { transparent: false });
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    const b64 = await blobToBase64(blob);
+    name += '.tif';
+    const bits = format === 'tiff16' ? 16 : 8;
+    const res = await saveTiff({ base64: b64, bits, dpi, defaultName: name, prompt: 'Save TIFF', download: mode === 'download' });
+    if (res.ok && res.base64) {
+      const bytes = Uint8Array.from(atob(res.base64), c => c.charCodeAt(0));
+      downloadBlob(new Blob([bytes], { type: 'image/tiff' }), name);
+      return { ok: true, download: true, bytes: bytes.length };
+    }
+    return { ...res, name };
+  }
   if (format === 'svg') {
     const svg = buildSVG(dpi, transparent);
     const blob = new Blob([svg], { type: 'image/svg+xml' });
@@ -192,6 +257,15 @@ export async function exportFigure({ format = 'png', dpi = 300, transparent = fa
 export function exportDimensions(dpi, format) {
   const d = state.doc;
   if (format === 'svg') return `${fmt(d.widthMm)} × ${fmt(d.heightMm)} mm (vector)`;
+  if (format === 'pdf') return `${fmt(d.widthMm)} × ${fmt(d.heightMm)} mm · vector text + embedded images`;
+  if (format === 'tiff16') {
+    const w = Math.round(d.widthMm / 25.4 * dpi), hh = Math.round(d.heightMm / 25.4 * dpi);
+    return `${w} × ${hh} px · 16-bit greyscale TIFF @ ${dpi} dpi`;
+  }
+  if (format === 'tiff8') {
+    const w = Math.round(d.widthMm / 25.4 * dpi), hh = Math.round(d.heightMm / 25.4 * dpi);
+    return `${w} × ${hh} px · 8-bit RGB TIFF @ ${dpi} dpi`;
+  }
   const w = Math.round(d.widthMm / 25.4 * dpi), hh = Math.round(d.heightMm / 25.4 * dpi);
   return `${w} × ${hh} px · ${fmt(d.widthMm)} × ${fmt(d.heightMm)} mm`;
 }

@@ -12,6 +12,7 @@ import {
 } from './interact.js';
 import { renderInspector, renderLayers, wireLayerPanel, refreshLive } from './inspector.js';
 import { buildSVG, exportFigure, exportDimensions } from './export.js';
+import { openSymbols, openIcons, wireSymbols, importSvgFromFile } from './symbols.js';
 import * as io from './io.js';
 
 const BUILD = '0.1.0';
@@ -33,6 +34,7 @@ async function boot() {
   wireTools();
   wireLayerPanel();
   wireModals();
+  wireSymbols();
   wireEvents();
 
   const hp = await io.health();
@@ -110,6 +112,8 @@ function wireTopbar() {
   $('#btnZoomFit').addEventListener('click', () => { fitPage(); updateZoomLabel(); });
   $('#btnExport').addEventListener('click', openExportModal);
   $('#btnHelp').addEventListener('click', () => showModal('helpModal'));
+  $('#btnSymbols').addEventListener('click', openSymbols);
+  $('#btnIcons').addEventListener('click', openIcons);
 
   $('#pageW').addEventListener('change', e => {
     state.doc.widthMm = clamp(parseFloat(e.target.value) || 180, 10, 500);
@@ -184,6 +188,14 @@ function wireEvents() {
     stage.classList.remove('dragover');
     const files = [...(e.dataTransfer?.files || [])];
     if (!files.length) return;
+    const svgFile = files.find(f => /\.svg$/i.test(f.name) || f.type === 'image/svg+xml');
+    if (svgFile) {
+      for (const f of files.filter(x => /\.svg$/i.test(x.name) || x.type === 'image/svg+xml')) {
+        try { await importSvgFromFile(f); } catch (err) { toast('Could not read ' + f.name); }
+      }
+      renderLayers(); renderInspector(); draw();
+      return;
+    }
     const proj = files.find(f => /\.figurelab$/i.test(f.name));
     if (proj) {
       const text = await proj.text();
@@ -357,7 +369,7 @@ function wireModals() {
     const b = e.target.closest('button'); if (!b) return;
     ui.fmt = b.dataset.fmt;
     [...$('#fmtSeg').children].forEach(x => x.classList.toggle('on', x === b));
-    $('#dpiRow').style.display = ui.fmt === 'svg' ? 'none' : 'flex';
+    $('#dpiRow').style.display = (ui.fmt === 'svg' || ui.fmt === 'pdf') ? 'none' : 'flex';
     updateExportNote();
   });
   $('#dpiSeg').addEventListener('click', e => {
@@ -376,16 +388,21 @@ function wireModals() {
 }
 
 function openExportModal() {
-  $('#exportName').value = 'figure.' + (ui.fmt === 'svg' ? 'svg' : 'png');
+  $('#exportName').value = 'figure.' + ({ svg: 'svg', pdf: 'pdf', tiff8: 'tif', tiff16: 'tif' }[ui.fmt] || 'png');
+  $('#dpiRow').style.display = (ui.fmt === 'svg' || ui.fmt === 'pdf') ? 'none' : 'flex';
   showModal('exportModal');
 }
 
 function updateExportNote() {
   const note = $('#exportNote');
   if (!note) return;
-  note.textContent = `${exportDimensions(ui.dpi, ui.fmt)} · ${state.doc.layers.length} layers` +
-    (ui.fmt === 'svg' ? ' · text and shapes stay vector; cropped/vignetted images are embedded at ' + ui.dpi + ' dpi' : '');
-  $('#exportName').value = 'figure.' + (ui.fmt === 'svg' ? 'svg' : 'png');
+  const extra = ui.fmt === 'svg'
+    ? ' · text, shapes and imported icons stay vector; cropped/vignetted images are embedded at ' + ui.dpi + ' dpi'
+    : ui.fmt === 'pdf'
+      ? ' · single page, real vector text (Latin + Greek); a layer whose glyphs fall outside the standard fonts is embedded as an image'
+      : ui.fmt === 'tiff16' ? ' · 16-bit container, greyscale (the canvas itself is 8-bit)' : '';
+  note.textContent = `${exportDimensions(ui.dpi, ui.fmt)} · ${state.doc.layers.length} layers${extra}`;
+  $('#exportName').value = 'figure.' + ({ svg: 'svg', pdf: 'pdf', tiff8: 'tif', tiff16: 'tif' }[ui.fmt] || 'png');
 }
 
 async function runExport(mode) {

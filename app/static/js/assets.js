@@ -48,6 +48,44 @@ export async function assetFromFile(file) {
   return a;
 }
 
+// ---- SVG assets (imported icons): kept as source so the renderer, the SVG writer and
+// retinting all work from the original vector, not a bitmap.
+function svgSize(svgText) {
+  const tag = /<svg[^>]*>/i.exec(svgText);
+  const attrs = tag ? tag[0] : '';
+  const w = parseFloat((/width="([\d.]+)(px)?"/i.exec(attrs) || [])[1]);
+  const h = parseFloat((/height="([\d.]+)(px)?"/i.exec(attrs) || [])[1]);
+  const vb = /viewBox="([-\d.\s]+)"/i.exec(attrs);
+  if (vb) {
+    const parts = vb[1].trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4) return { w: parts[2], h: parts[3] };
+  }
+  return { w: w || 100, h: h || 100 };
+}
+
+export function svgDataUrl(svgText, color) {
+  let src = String(svgText || '');
+  if (color) src = src.replace(/currentColor/gi, color);
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+}
+
+export async function registerSvgAsset(id, svgText, color = '') {
+  const { w, h } = svgSize(svgText);
+  const img = await decodeImage(svgDataUrl(svgText, color));
+  const a = { id, svg: svgText, img, width: w, height: h, name: 'SVG', isSvg: true, color };
+  state.assets.set(id, a);
+  return a;
+}
+
+export async function retintSvgAsset(id, color) {
+  const a = state.assets.get(id);
+  if (!a || !a.isSvg) return null;
+  const img = await decodeImage(svgDataUrl(a.svg, color));
+  a.img = img;
+  a.color = color;
+  return a;
+}
+
 export function getAsset(L) {
   return L && L.assetId ? state.assets.get(L.assetId) || null : null;
 }
@@ -153,7 +191,7 @@ export function clearVignetteCache() { vignetteCache.clear(); }
 // A downscaled thumbnail data URL for the layer list (cached on the asset).
 export function thumbUrl(L, max = 56) {
   const a = getAsset(L);
-  if (!a) return null;
+  if (!a || a.isSvg) return null;
   if (a._thumb) return a._thumb;
   const k = max / Math.max(a.width, a.height);
   const c = document.createElement('canvas');

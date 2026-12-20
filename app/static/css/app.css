@@ -247,3 +247,38 @@ kbd {
   text-align: center;
 }
 #helpModal { width: 520px; }
+.modal.wide { width: 700px; }
+.seg.wrap { flex-wrap: wrap; }
+.seg button { white-space: nowrap; }
+
+.symbols { max-height: 68vh; overflow-y: auto; padding-right: 6px; }
+.symbols::-webkit-scrollbar, .iconsgrid::-webkit-scrollbar, #layerList::-webkit-scrollbar,
+.inspector::-webkit-scrollbar { width: 8px; }
+.symbols::-webkit-scrollbar-thumb, .iconsgrid::-webkit-scrollbar-thumb,
+#layerList::-webkit-scrollbar-thumb, .inspector::-webkit-scrollbar-thumb {
+  background: #3a404b; border-radius: 4px;
+}
+.symbols::-webkit-scrollbar-track, .iconsgrid::-webkit-scrollbar-track,
+#layerList::-webkit-scrollbar-track, .inspector::-webkit-scrollbar-track { background: transparent; }
+.symgroup { margin-bottom: 10px; }
+.symtitle { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--fg3); margin-bottom: 4px; }
+.symgrid { display: flex; flex-wrap: wrap; gap: 4px; }
+.sym {
+  min-width: 28px; height: 26px; padding: 0 6px; border-radius: 6px;
+  background: var(--bg3); border: 1px solid var(--line); color: var(--fg);
+  font-size: 14px; line-height: 1;
+}
+.sym.wide { font-size: 12px; }
+.sym:hover { border-color: var(--accent); color: #cfe2ff; }
+.sym.flash { background: #23324a; border-color: var(--accent); }
+.iconsgrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px;
+  max-height: 46vh; overflow-y: auto; margin-top: 4px;
+}
+.iconcell {
+  aspect-ratio: 1; display: grid; place-items: center; background: var(--bg3);
+  border: 1px solid var(--line); border-radius: 7px; padding: 8px; color: var(--fg2);
+}
+.iconcell:hover { border-color: var(--accent); background: #1e2531; }
+.iconcell svg { width: 100%; height: 100%; max-width: 42px; max-height: 42px; }
+.icons-empty { color: var(--fg3); font-size: 11.5px; padding: 14px 4px; line-height: 1.6; }

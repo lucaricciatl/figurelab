@@ -15,6 +15,8 @@ import json
 import os
 import platform
 import subprocess
+import urllib.parse
+import urllib.request
 import time
 from typing import Any, Dict, List, Optional
 
@@ -294,6 +296,153 @@ async def get_autosave():
                     "mtime": os.path.getmtime(AUTOSAVE_PATH)}
     except Exception:
         return {"ok": False}
+
+
+# ---------------------------------------------------------------- TIFF
+@app.post("/api/save-tiff")
+async def save_tiff(body: Dict[str, Any]):
+    """PNG bytes from the canvas -> TIFF with a real dpi tag.
+
+    8-bit keeps colour (RGB). 16-bit is greyscale by necessity: the canvas is 8-bit, so the
+    values are scaled by 257 into a 16-bit container (documented in the UI, not pretended).
+    """
+    import numpy as np
+    from PIL import Image
+
+    payload = body.get("base64", "")
+    if "," in payload and payload.strip().startswith("data:"):
+        payload = payload.split(",", 1)[1]
+    bits = int(body.get("bits", 8))
+    dpi = float(body.get("dpi", 300))
+    try:
+        src = Image.open(io.BytesIO(base64.b64decode(payload)))
+        if bits >= 16:
+            arr = np.asarray(src.convert("L")).astype(np.uint16) * 257
+            out = Image.fromarray(arr)
+        else:
+            out = src.convert("RGB")
+        buf = io.BytesIO()
+        out.save(buf, format="TIFF", compression="tiff_lzw", dpi=(dpi, dpi))
+        data = buf.getvalue()
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status_code=400)
+
+    if body.get("download"):
+        return {"ok": True, "base64": base64.b64encode(data).decode("ascii"),
+                "bytes": len(data), "bits": bits, "mode": out.mode, "size": out.size, "dpi": dpi}
+    path = body.get("path") or ""
+    if not path:
+        picked = _choose_save_path("Save TIFF", body.get("defaultName", "figure.tif"))
+        if not picked.get("ok"):
+            return {"ok": False, "canceled": True}
+        path = picked["path"]
+        if not path.lower().endswith((".tif", ".tiff")):
+            path += ".tif"
+    _write_bytes(path, data)
+    return {"ok": True, "path": path, "bytes": len(data), "bits": bits, "mode": out.mode}
+
+
+# ---------------------------------------------------------------- SVG library
+ICONIFY = "https://api.iconify.design"
+
+
+_SSL_CTX = None
+
+
+def _ssl_context():
+    """macOS python.org builds ship without a CA bundle; try the usual suspects first."""
+    global _SSL_CTX
+    if _SSL_CTX is not None:
+        return _SSL_CTX
+    import ssl
+    candidates = [os.environ.get("SSL_CERT_FILE"), "/etc/ssl/cert.pem", "/usr/local/etc/openssl/cert.pem"]
+    try:
+        import certifi  # noqa: WPS433
+        candidates.insert(0, certifi.where())
+    except Exception:
+        pass
+    for cafile in candidates:
+        try:
+            if cafile and os.path.isfile(cafile):
+                _SSL_CTX = ssl.create_default_context(cafile=cafile)
+                return _SSL_CTX
+        except Exception:
+            continue
+    _SSL_CTX = ssl.create_default_context()
+    return _SSL_CTX
+
+
+def _http_get(url: str, timeout: float = 10.0) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "FigureLab/0.1"})
+    with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as r:
+        return r.read()
+
+
+@app.get("/api/svg/search")
+async def svg_search(q: str = "", limit: int = 48):
+    q = (q or "").strip()
+    if not q:
+        return {"ok": True, "icons": []}
+    url = f"{ICONIFY}/search?query={urllib.parse.quote(q)}&limit={int(limit)}"
+    try:
+        import asyncio
+        raw = await asyncio.to_thread(_http_get, url, 10.0)
+        data = json.loads(raw.decode("utf-8"))
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": f"{type(exc).__name__}: {exc}",
+                             "hint": "the icon library needs an internet connection"}, status_code=200)
+    icons = []
+    for name in (data.get("icons") or [])[:limit]:
+        prefix, _, short = name.partition(":")
+        icons.append({"id": name, "prefix": prefix, "name": short})
+    return {"ok": True, "icons": icons, "total": data.get("total", len(icons))}
+
+
+@app.get("/api/svg/fetch")
+async def svg_fetch(name: str):
+    if ":" not in name:
+        return JSONResponse({"ok": False, "error": "expected prefix:name"}, status_code=400)
+    prefix, _, short = name.partition(":")
+    url = f"{ICONIFY}/{urllib.parse.quote(prefix)}/{urllib.parse.quote(short)}.svg"
+    try:
+        import asyncio
+        raw = await asyncio.to_thread(_http_get, url, 10.0)
+        svg = raw.decode("utf-8")
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status_code=200)
+    if "<svg" not in svg:
+        return JSONResponse({"ok": False, "error": "not an svg"}, status_code=200)
+    return {"ok": True, "svg": svg, "name": name}
+
+
+@app.post("/api/pick-svg")
+async def pick_svg(_body: Optional[Dict[str, Any]] = None):
+    if not IS_MAC:
+        return {"ok": False, "paths": []}
+    script = [
+        'set out to ""',
+        'set theFiles to choose file with prompt "Open SVG" with multiple selections allowed',
+        'repeat with f in theFiles',
+        'set out to out & (POSIX path of f) & linefeed',
+        'end repeat',
+        "return out",
+    ]
+    r = _osascript(script)
+    if r.returncode != 0:
+        return {"ok": False, "canceled": True, "paths": []}
+    return {"ok": True, "paths": [p.strip() for p in r.stdout.splitlines() if p.strip()]}
+
+
+@app.post("/api/read-text")
+async def read_text(body: Dict[str, Any]):
+    path = (body or {}).get("path", "")
+    if not path or not os.path.isfile(path):
+        return JSONResponse({"ok": False, "error": "file not found"}, status_code=404)
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return {"ok": True, "text": fh.read(), "name": os.path.basename(path)}
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
 
 
 @app.post("/api/exists")
