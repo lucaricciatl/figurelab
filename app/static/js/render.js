@@ -1,11 +1,32 @@
 // Canvas renderer: page, layers, vignette compositing, rulers, selection chrome.
 import {
   state, PX_PER_MM, PT_TO_MM, layerCenter, layerSize, layerCorners, layerBBox,
-  hitLayer, selLayer, rotPt, curveCtrl, curvePointAt, arrowPoints, arrowSegments, effWeight,
+  hitLayer, selLayer, rotPt, curveCtrl, curvePointAt, arrowPoints, arrowSegments, effWeight, canRotate,
+  arrowEndGeometry, tipStraight, gridCfg, dashArray,
 } from './model.js';
 import { fontStack } from './fonts.js';
 import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
+import { frameShape, frameCmds, frameRadius, tracePath } from './frame.js';
+import { isWarped, warpQuad, quadToLocal, drawWarped } from './warp.js';
+
+// Frame outline of an image/icon layer, or null when it is a plain rectangle.
+export function layerFrameCmds(L) {
+  const shape = frameShape(L);
+  return { shape, cmds: frameCmds(shape, L.w, L.h, frameRadius(L)) };
+}
+
+function strokeFrame(ctx, L, cmds) {
+  ctx.save();
+  ctx.strokeStyle = L.border.color || '#111';
+  ctx.lineWidth = Math.max(0.02, L.border.w ?? 0.3);
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'butt';
+  ctx.setLineDash(dashArray({ strokeW: L.border.w ?? 0.3, dash: L.border.dash, dashStyle: L.border.dashStyle }));
+  tracePath(ctx, cmds);
+  ctx.stroke();
+  ctx.restore();
+}
 
 export const els = {};
 export const canvasState = { cv: null, ctx: null, w: 0, h: 0, dpr: 1 };
@@ -58,36 +79,63 @@ function fontString(L, sizeMm) {
 // ------------------------------------------------------------------ layer paint
 function paintImage(ctx, L) {
   const a = getAsset(L);
+  const { shape, cmds } = layerFrameCmds(L);
+  const warped = isWarped(L);
+  // a warp defines the silhouette: no shape clip, and the outline follows the quad
+  const clipped = !warped && shape !== 'rect';
+  if (clipped) {
+    ctx.save();
+    tracePath(ctx, cmds);
+    ctx.clip();
+  }
   if (!a) {
     ctx.fillStyle = 'rgba(255,255,255,.06)';
-    ctx.fillRect(0, 0, L.w, L.h);
-    return;
-  }
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  const vig = vignetteCanvas(L);
-  if (vig) {
-    ctx.drawImage(vig, 0, 0, L.w, L.h);
+    tracePath(ctx, cmds);
+    ctx.fill();
   } else {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const vig = vignetteCanvas(L);
     const c = L.crop || { x: 0, y: 0, w: 1, h: 1 };
-    ctx.drawImage(a.img,
-      c.x * a.width, c.y * a.height, Math.max(1, c.w * a.width), Math.max(1, c.h * a.height),
-      0, 0, L.w, L.h);
+    const src = vig || a.img;
+    const srcRect = vig
+      ? { x: 0, y: 0, w: vig.width, h: vig.height }
+      : {
+        x: c.x * a.width, y: c.y * a.height,
+        w: Math.max(1, c.w * a.width), h: Math.max(1, c.h * a.height),
+      };
+    if (warped) {
+      drawWarped(ctx, src, srcRect, quadToLocal(warpQuad(L), L.w, L.h), { subdiv: 12 });
+    } else if (vig) {
+      ctx.drawImage(vig, 0, 0, L.w, L.h);
+    } else {
+      ctx.drawImage(src, srcRect.x, srcRect.y, srcRect.w, srcRect.h, 0, 0, L.w, L.h);
+    }
   }
+  if (clipped) ctx.restore();
   if (L.border && L.border.on) {
-    ctx.save();
-    ctx.strokeStyle = L.border.color || '#111';
-    ctx.lineWidth = Math.max(0.02, L.border.w ?? 0.3);
-    ctx.lineJoin = 'miter';
-    ctx.strokeRect(0, 0, L.w, L.h);
-    ctx.restore();
+    if (warped) {
+      const q = quadToLocal(warpQuad(L), L.w, L.h);
+      ctx.save();
+      ctx.strokeStyle = L.border.color || '#111';
+      ctx.lineWidth = Math.max(0.02, L.border.w ?? 0.3);
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      q.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      strokeFrame(ctx, L, cmds);
+    }
   }
 }
 
 function paintShape(ctx, L) {
   ctx.lineJoin = 'round';
-  ctx.lineCap = 'butt';
-  const dash = L.dash > 0 ? [L.dash, L.dash * 0.8] : [];
+  const dash = dashArray(L);
+  // a dot is a zero-length dash: only a round cap turns it into a disc
+  ctx.lineCap = dash.length && dash[0] <= 0.1 ? 'round' : 'butt';
   if (L.type === 'rect') {
     const r = Math.max(0, Math.min(L.radius || 0, Math.min(L.w, L.h) / 2));
     ctx.beginPath();
@@ -167,11 +215,7 @@ function paintSvg(ctx, L) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(a.img, 0, 0, L.w, L.h);
   if (L.border && L.border.on) {
-    ctx.save();
-    ctx.strokeStyle = L.border.color || '#111';
-    ctx.lineWidth = Math.max(0.02, L.border.w ?? 0.3);
-    ctx.strokeRect(0, 0, L.w, L.h);
-    ctx.restore();
+    strokeFrame(ctx, L, frameCmds(frameShape(L), L.w, L.h, frameRadius(L)));
   }
 }
 
@@ -209,23 +253,96 @@ function paintScaleBar(ctx, L) {
   }
 }
 
-// Arrow-head shapes in document coordinates, shared by the canvas and the SVG writer.
-// `ang` is the direction of travel (radians) at the tip `p`.
+// Arrow heads. `ang` is the direction the head points (outward at that end of the path), `s` its
+// length in mm. Proportions are chosen so the head still reads as an arrow when the shaft is thick.
 export function headGeometry(style, p, ang, s) {
   const ux = Math.cos(ang), uy = Math.sin(ang);
   const nx = -uy, ny = ux;
   const back = (d, w = 0) => ({ x: p.x - ux * d + nx * w, y: p.y - uy * d + ny * w });
   switch (style) {
-    case 'open': return { kind: 'polyline', pts: [back(s, s * 0.5), p, back(s, -s * 0.5)] };
-    case 'tee': return { kind: 'line', pts: [back(0, s * 0.6), back(0, -s * 0.6)] };
-    case 'dot': return { kind: 'circle', center: back(s * 0.3), r: s * 0.32 };
-    case 'stealth': return { kind: 'poly', pts: [p, back(s, s * 0.48), back(s * 0.62, 0), back(s, -s * 0.48)] };
-    default: return { kind: 'poly', pts: [p, back(s, s * 0.45), back(s, -s * 0.45)] };
+    case 'open': return { kind: 'polyline', pts: [back(s, s * 0.55), p, back(s, -s * 0.55)] };
+    case 'tee': return { kind: 'line', pts: [back(0, s * 0.62), back(0, -s * 0.62)] };
+    case 'dot': return { kind: 'circle', center: back(s * 0.3), r: s * 0.34 };
+    case 'stealth': return { kind: 'poly', pts: [p, back(s, s * 0.55), back(s * 0.62, 0), back(s, -s * 0.55)] };
+    default: return { kind: 'poly', pts: [p, back(s, s * 0.55), back(s, -s * 0.55)] };
   }
 }
 
+// Effective head length: a head narrower than the shaft it sits on looks flat, so it always
+// grows to at least ~3 shaft widths.
+export function headSize(L) {
+  const s = Math.max(0.4, Number(L.head) || 2.2);
+  const w = Math.max(0.02, Number(L.strokeW) || 0.35);
+  return Math.max(s, w * 3.2);
+}
+
+// How much shaft is hidden under a solid head — otherwise the stroke's cap sticks out past the
+// tip and the arrow looks blunt.
+export function headTrim(L) {
+  const style = L.headStyle || 'triangle';
+  if (style !== 'triangle' && style !== 'stealth') return 0;
+  return headSize(L) * 0.85;
+}
+
+// Shaft path shortened at the ends that carry a solid head.
+export function trimSegments(segs, startTrim, endTrim) {
+  const out = segs.map(s => ({ ...s, p0: { ...s.p0 }, p1: { ...s.p1 }, c: s.c ? { ...s.c } : null }));
+  if (!out.length) return out;
+  // never eat more than 40% from either end, however thick the shaft is
+  const len = out.reduce((n, s) => n + Math.hypot(s.p1.x - s.p0.x, s.p1.y - s.p0.y), 0);
+  const maxTrim = len * 0.4;
+  startTrim = Math.min(startTrim, maxTrim);
+  endTrim = Math.min(endTrim, maxTrim);
+  if (startTrim > 0) {
+    const s0 = out[0];
+    const to = s0.c || s0.p1;
+    const ang = Math.atan2(to.y - s0.p0.y, to.x - s0.p0.x);
+    const dx = Math.cos(ang) * startTrim, dy = Math.sin(ang) * startTrim;
+    s0.p0 = { x: s0.p0.x + dx, y: s0.p0.y + dy };
+    if (s0.c) s0.c = { x: s0.c.x + dx * 0.6, y: s0.c.y + dy * 0.6 };
+  }
+  if (endTrim > 0) {
+    const sl = out[out.length - 1];
+    const from = sl.c || sl.p0;
+    const ang = Math.atan2(sl.p1.y - from.y, sl.p1.x - from.x);
+    sl.p1 = { x: sl.p1.x - Math.cos(ang) * endTrim, y: sl.p1.y - Math.sin(ang) * endTrim };
+    if (sl.c) {
+      sl.c = { x: sl.c.x - Math.cos(ang) * endTrim * 0.35, y: sl.c.y - Math.sin(ang) * endTrim * 0.35 };
+    }
+  }
+  return out;
+}
+
+// Same trimming for a sampled polyline (wavy paths).
+export function trimPolyline(pts, startTrim, endTrim) {
+  let a = pts.map(p => ({ ...p }));
+  let total = 0;
+  for (let i = 1; i < a.length; i++) total += Math.hypot(a[i].x - a[i - 1].x, a[i].y - a[i - 1].y);
+  const maxTrim = total * 0.4;
+  startTrim = Math.min(startTrim, maxTrim);
+  endTrim = Math.min(endTrim, maxTrim);
+  const cut = (arr, dist, fromStart) => {
+    let acc = 0;
+    for (let i = 1; i < arr.length; i++) {
+      const p = fromStart ? arr[i] : arr[arr.length - 1 - i];
+      const q = fromStart ? arr[i - 1] : arr[arr.length - i];
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (acc + d >= dist) {
+        const t = (dist - acc) / (d || 1);
+        const np = { x: q.x + (p.x - q.x) * t, y: q.y + (p.y - q.y) * t };
+        return fromStart ? [np, ...arr.slice(i)] : [...arr.slice(0, arr.length - i), np];
+      }
+      acc += d;
+    }
+    return arr;
+  };
+  if (startTrim > 0) a = cut(a, startTrim, true);
+  if (endTrim > 0) a = cut(a, endTrim, false);
+  return a;
+}
+
 function paintHead(ctx, L, p, ang) {
-  const g = headGeometry(L.headStyle || 'triangle', p, ang, Math.max(0.4, L.head || 2.2));
+  const g = headGeometry(L.headStyle || 'triangle', p, ang, headSize(L));
   ctx.save();
   ctx.fillStyle = L.stroke;
   ctx.strokeStyle = L.stroke;
@@ -261,13 +378,30 @@ export function segTangent(seg, which) {
 }
 
 function paintLine(ctx, L) {
-  const segs = arrowSegments(L);
+  const wavy = Math.abs(L.wave || 0) > 0.01;
+  const hasEnd = L.arrow === 'end' || L.arrow === 'both';
+  const hasStart = L.arrow === 'start' || L.arrow === 'both';
+  const trim = headTrim(L);
   ctx.save();
   ctx.strokeStyle = L.stroke;
   ctx.lineWidth = L.strokeW;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.setLineDash(L.dash > 0 ? [L.dash, L.dash * 0.8] : []);
+  ctx.setLineDash(dashArray(L));
+  if (wavy) {
+    const g = arrowEndGeometry(L);
+    const pts = trimPolyline(g.pts, hasStart ? trim : 0, hasEnd ? trim : 0);
+    const straight = tipStraight(L);
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.stroke();
+    ctx.restore();
+    if (hasEnd) paintHead(ctx, L, g.last.p, straight ? g.last.chord : g.last.ang);
+    if (hasStart) paintHead(ctx, L, g.first.p, straight ? g.first.chord : g.first.ang);
+    return;
+  }
+  const full = arrowSegments(L);
+  const segs = trimSegments(full, hasStart ? trim : 0, hasEnd ? trim : 0);
   ctx.beginPath();
   ctx.moveTo(segs[0].p0.x, segs[0].p0.y);
   for (const s of segs) {
@@ -276,9 +410,12 @@ function paintLine(ctx, L) {
   }
   ctx.stroke();
   ctx.restore();
-  const first = segs[0], last = segs[segs.length - 1];
-  if (L.arrow === 'end' || L.arrow === 'both') paintHead(ctx, L, last.p1, segTangent(last, 'end'));
-  if (L.arrow === 'start' || L.arrow === 'both') paintHead(ctx, L, first.p0, segTangent(first, 'start'));
+  const first = full[0], last = full[full.length - 1];
+  const chord = Math.atan2(last.p1.y - first.p0.y, last.p1.x - first.p0.x);
+  const straight = tipStraight(L);
+  // the head at the start points away from the path, the one at the end points along it
+  if (hasEnd) paintHead(ctx, L, last.p1, straight ? chord : segTangent(last, 'end'));
+  if (hasStart) paintHead(ctx, L, first.p0, straight ? chord + Math.PI : segTangent(first, 'start') + Math.PI);
 }
 
 export function paintLayer(ctx, L) {
@@ -309,6 +446,37 @@ export function paintLayer(ctx, L) {
 }
 
 // ------------------------------------------------------------------ main draw
+// ------------------------------------------------------------------ grid
+// Millimetre grid on the page. Minor lines every `step`, stronger every fifth, and only the
+// strong ones when the minor spacing would be under 6 px on screen.
+export function drawGrid(ctx, px, py, pw, ph, S) {
+  const g = gridCfg();
+  if (!g.on || !(g.step > 0)) return;
+  const doc = state.doc;
+  const minorPx = g.step * S;
+  const fine = minorPx >= 6;
+  const every = fine ? 1 : 5;
+  const step = g.step * every;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(px, py, pw, ph);
+  ctx.clip();
+  ctx.lineWidth = 1;
+  for (let mm = 0; mm <= doc.widthMm + 1e-6; mm += step) {
+    const x = Math.round(px + mm * S) + 0.5;
+    const major = Math.abs(mm / (g.step * 5) - Math.round(mm / (g.step * 5))) < 1e-6;
+    ctx.strokeStyle = major ? 'rgba(24,32,44,.20)' : 'rgba(24,32,44,.09)';
+    ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x, py + ph); ctx.stroke();
+  }
+  for (let mm = 0; mm <= doc.heightMm + 1e-6; mm += step) {
+    const y = Math.round(py + mm * S) + 0.5;
+    const major = Math.abs(mm / (g.step * 5) - Math.round(mm / (g.step * 5))) < 1e-6;
+    ctx.strokeStyle = major ? 'rgba(24,32,44,.20)' : 'rgba(24,32,44,.09)';
+    ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function draw() {
   const { cv, ctx } = canvasState;
   if (!cv || !ctx) return;
@@ -334,6 +502,8 @@ export function draw() {
   ctx.fillRect(px, py, pw, ph);
   ctx.restore();
 
+  drawGrid(ctx, px, py, pw, ph, S);
+
   ctx.save();
   ctx.translate(px, py);
   ctx.scale(S, S);
@@ -351,12 +521,14 @@ export function draw() {
   ctx.strokeRect(Math.round(px) + .5, Math.round(py) + .5, Math.round(pw), Math.round(ph));
   ctx.restore();
 
-  const empty = document.getElementById('emptyState');
-  if (empty) empty.style.display = state.doc.layers.length ? 'none' : 'grid';
-
   drawRulers(ctx, W, H);
   drawGuides(ctx);
-  if (state.cropEdit) drawCropOverlay(ctx);
+  // chrome follows the selected layer only: a mode left over from another layer must not
+  // replace the selection box with nothing
+  const cropOn = state.cropEdit && state.cropEdit.id === state.sel;
+  const warpOn = state.warpEdit && state.warpEdit.id === state.sel;
+  if (cropOn) drawCropOverlay(ctx);
+  else if (warpOn) drawWarpOverlay(ctx);
   else drawSelection(ctx);
 }
 
@@ -489,6 +661,50 @@ export function rotateHandleDoc(L) {
   const p = rotPt({ x: c.x, y: c.y - sz.h / 2 - off }, c, L.rot);
   return p;
 }
+// Screen position of the rotate grip and of the point it hangs from (top-edge midpoint).
+export function rotateChrome(L) {
+  const pts = layerCorners(L).map(p => docToScreen(p));
+  const anchor = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+  return { anchor, grip: docToScreen(rotateHandleDoc(L)) };
+}
+
+function paintRotateHandle(ctx, L, rotating) {
+  const { anchor, grip } = rotateChrome(L);
+  const R = 7;
+  ctx.save();
+  // stem
+  ctx.strokeStyle = rotating ? '#7fb2ff' : 'rgba(76,154,255,.8)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(anchor.x, anchor.y);
+  ctx.lineTo(grip.x, grip.y + R);
+  ctx.stroke();
+  // grip
+  ctx.beginPath();
+  ctx.arc(grip.x, grip.y, R, 0, Math.PI * 2);
+  ctx.fillStyle = rotating ? '#2f7ef5' : '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = rotating ? '#7fb2ff' : '#2f7ef5';
+  ctx.stroke();
+  // circular-arrow glyph
+  ctx.strokeStyle = rotating ? '#ffffff' : '#2f7ef5';
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  const r = R * 0.52;
+  ctx.beginPath();
+  ctx.arc(grip.x, grip.y, r, -Math.PI * 0.15, Math.PI * 1.35);
+  ctx.stroke();
+  const a = -Math.PI * 0.15;
+  const tx = grip.x + Math.cos(a) * r, ty = grip.y + Math.sin(a) * r;
+  ctx.beginPath();
+  ctx.moveTo(tx - 2.4, ty - 1.6);
+  ctx.lineTo(tx + 0.6, ty + 0.9);
+  ctx.lineTo(tx - 2.9, ty + 2.2);
+  ctx.closePath();
+  ctx.fillStyle = rotating ? '#ffffff' : '#2f7ef5';
+  ctx.fill();
+  ctx.restore();
+}
 
 export function drawSelection(ctx) {
   const L = selLayer();
@@ -501,6 +717,8 @@ export function drawSelection(ctx) {
   pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   ctx.closePath();
   ctx.stroke();
+
+  if (canRotate(L)) paintRotateHandle(ctx, L, state.dragging === 'rotate');
 
   const hs = 3.5;
   for (const h of handleDocPositions(L)) {
@@ -530,9 +748,9 @@ export function drawSelection(ctx) {
       ctx.strokeRect(p.x - hs + .5, p.y - hs + .5, hs * 2 - 1, hs * 2 - 1);
     }
   }
-  // size chip
+  // size chip (+ live angle while the layer is rotated)
   const b = layerBBox(L);
-  const label = `${fmt1(b.w)} × ${fmt1(b.h)} mm`;
+  const label = `${fmt1(b.w)} × ${fmt1(b.h)} mm` + (L.rot ? ` · ${fmt1(L.rot)}°` : '');
   ctx.font = '10px -apple-system, "Helvetica Neue", Arial, sans-serif';
   const tw = ctx.measureText(label).width;
   const anchor = pts.reduce((acc, p) => ({ x: Math.max(acc.x, p.x), y: Math.max(acc.y, p.y) }), { x: -1e9, y: -1e9 });
@@ -546,6 +764,62 @@ export function drawSelection(ctx) {
 }
 
 function fmt1(v) { return Math.round(v * 10) / 10; }
+
+// ------------------------------------------------------------------ warp editor
+function warpToScreen(L, p) {
+  const c = layerCenter(L);
+  return docToScreen(rotPt({ x: L.x + p.x, y: L.y + p.y }, c, L.rot));
+}
+
+export function warpHandleScreens() {
+  const L = selLayer();
+  const we = state.warpEdit;
+  if (!L || !we || we.id !== L.id) return [];
+  return quadToLocal(we.quad, L.w, L.h).map((p, i) => ({ id: String(i), ...warpToScreen(L, p) }));
+}
+
+function drawWarpOverlay(ctx) {
+  const L = selLayer();
+  const we = state.warpEdit;
+  if (!L || !we || we.id !== L.id) return;
+  const box = [{ x: 0, y: 0 }, { x: L.w, y: 0 }, { x: L.w, y: L.h }, { x: 0, y: L.h }]
+    .map(p => warpToScreen(L, p));
+  const quad = quadToLocal(we.quad, L.w, L.h).map(p => warpToScreen(L, p));
+  ctx.save();
+  // the undeformed box, so the amount of deformation is visible
+  ctx.strokeStyle = 'rgba(255,255,255,.35)';
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  box.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // the quad being edited
+  ctx.strokeStyle = '#48d18d';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  quad.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.closePath();
+  ctx.stroke();
+  for (const p of quad) {
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#24a06a';
+    ctx.lineWidth = 1.25;
+    ctx.fillRect(p.x - 4.5, p.y - 4.5, 9, 9);
+    ctx.strokeRect(p.x - 4, p.y - 4, 8, 8);
+  }
+  ctx.fillStyle = 'rgba(35,50,74,.92)';
+  const msg = 'Deform · drag the corners · Enter applies · Esc cancels';
+  ctx.font = '10px -apple-system, "Helvetica Neue", Arial, sans-serif';
+  const tw = ctx.measureText(msg).width;
+  ctx.fillRect(Math.min(box[0].x, canvasState.w - tw - 16), Math.max(6, box[0].y - 24), tw + 10, 15);
+  ctx.fillStyle = '#cfe2ff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(msg, Math.min(box[0].x, canvasState.w - tw - 16) + 5, Math.max(6, box[0].y - 24) + 3);
+  ctx.restore();
+}
 
 function drawCropOverlay(ctx) {
   const L = selLayer();
@@ -655,35 +929,47 @@ export function renderToCanvas(dpi, opts = {}) {
   return c;
 }
 
-// Rasterise one layer at `dpi` into its own w x h box (any layer type).
-export function rasterLayerToCanvas(L, dpi = 300) {
+// Rasterise one layer at `dpi` into its own w x h box (any layer type). `box` overrides the
+// local-mm frame of the raster, which a warp needs because it can overhang the layer box.
+export function rasterLayerToCanvas(L, dpi = 300, box = null) {
   const ppm = dpi / 25.4;
-  const sz = layerSize(L);
+  const sz = box || layerSize(L);
   const W = Math.max(1, Math.round(sz.w * ppm)), H = Math.max(1, Math.round(sz.h * ppm));
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   ctx.save();
   ctx.scale(ppm, ppm);
-  if (L.type === 'line' || L.type === 'arrow') {
-    ctx.translate(-layerBBox(L).x, -layerBBox(L).y);
-  }
+  if (box) ctx.translate(-box.x, -box.y);
+  else if (L.type === 'line' || L.type === 'arrow') ctx.translate(-layerBBox(L).x, -layerBBox(L).y);
   paintLayer(ctx, { ...L, x: L.type === 'line' || L.type === 'arrow' ? L.x : 0,
     y: L.type === 'line' || L.type === 'arrow' ? L.y : 0, rot: 0, opacity: 1, blend: 'normal' });
   ctx.restore();
   return c;
 }
 
-// Rasterise a single image layer (used by SVG export when crop/vignette apply).
+// Local-mm box that actually holds the painted layer. A four-corner warp can push the image
+// outside its own w x h box, and a raster cropped to that box would cut the overhang off.
+export function layerRasterBox(L) {
+  if (!isWarped(L)) return { x: 0, y: 0, w: L.w, h: L.h };
+  const q = quadToLocal(warpQuad(L), L.w, L.h);
+  const xs = q.map(p => p.x), ys = q.map(p => p.y);
+  const pad = Math.max(0.2, (L.border && L.border.on ? (L.border.w || 0.3) : 0) * 0.75);
+  const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad;
+  return { x: x0, y: y0, w: Math.max(...xs) + pad - x0, h: Math.max(...ys) + pad - y0 };
+}
+
+// Rasterise a single image layer (used by SVG export when crop/vignette/warp apply).
 export function renderLayerRaster(L, dpi) {
   const ppm = dpi / 25.4;
-  const sz = layerSize(L);
-  const W = Math.max(1, Math.round(sz.w * ppm)), H = Math.max(1, Math.round(sz.h * ppm));
+  const box = layerRasterBox(L);
+  const W = Math.max(1, Math.round(box.w * ppm)), H = Math.max(1, Math.round(box.h * ppm));
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   ctx.save();
   ctx.scale(ppm, ppm);
+  ctx.translate(-box.x, -box.y);
   paintImage(ctx, L);   // draws in the layer's own box, (0,0)-(w,h)
   ctx.restore();
   return c;

@@ -19,7 +19,11 @@ export function effWeight(L) {
   return L.bold ? 700 : 400;
 }
 
-export const BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'soft-light', 'difference', 'exclusion', 'luminosity'];
+export const BLENDS = [
+  'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten',
+  'color-dodge', 'color-burn', 'hard-light', 'soft-light',
+  'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity',
+];
 export const HEAD_STYLES = [
   { id: 'triangle', label: '▸ Solid' },
   { id: 'stealth', label: '⤞ Stealth' },
@@ -37,6 +41,9 @@ export const state = {
   cropEdit: null,           // {id, rect:{x,y,w,h}} normalised inside the current crop
   guides: [],               // active snap guides [{axis:'x'|'y', pos}] in mm
   hover: null,
+  snap: true,               // snap drags to page edges, centres and other layers
+  linePreset: 'plain',      // how the line tool starts: plain | arrow | both | curve | wave
+  dragging: null,           // active pointer gesture mode ('rotate', 'move', …) for chrome
   msg: '',
   build: '—',
   path: null,               // current project path
@@ -44,7 +51,6 @@ export const state = {
   title: 'Untitled figure',
   dirty: false,
   savedAt: 0,
-  saveTimer: null,
   listening: new Set(),
 };
 
@@ -52,8 +58,68 @@ export function uid(prefix = 'l') {
   return prefix + Math.random().toString(36).slice(2, 9);
 }
 
+export const DASH_STYLES = [
+  { id: 'solid', label: 'Solid' },
+  { id: 'dotted', label: 'Dotted' },
+  { id: 'dashed', label: 'Dashed' },
+  { id: 'dashdot', label: 'Dash-dot' },
+];
+
+// Dash pattern in mm for a stroke. `dashStyle` picks the rhythm and `dash` is the unit length
+// (0 = automatic, scaled to the stroke width). Documents from before dash styles have only
+// `dash`, which reads as a dashed line.
+export function dashArray(L) {
+  const style = L.dashStyle || ((Number(L.dash) || 0) > 0 ? 'dashed' : 'solid');
+  if (style === 'solid') return [];
+  const w = Math.max(0.05, Number(L.strokeW) || 0.35);
+  const d = Number(L.dash) > 0 ? Number(L.dash) : Math.max(0.8, w * 3);
+  switch (style) {
+    // a dot is a zero-length dash: with round caps it is a disc of the stroke width, so the
+    // spacing can stay tight (about two dot diameters) instead of one dash length
+    case 'dotted': return [w * 0.02, Number(L.dash) > 0 ? d : Math.max(0.5, w * 1.7)];
+    case 'dashdot': return [d, d * 0.7, d * 0.02, d * 0.7];
+    default: return [d, d * 0.75];
+  }
+}
+
 export function newDoc(w = 180, h = 120) {
-  return { version: 1, widthMm: w, heightMm: h, background: '#ffffff', layers: [] };
+  return {
+    version: 1, widthMm: w, heightMm: h, background: '#ffffff', layers: [],
+    grid: { on: true, snap: true, step: 5 },
+    lineW: 0.35,
+  };
+}
+
+// Figure-level defaults, created on demand for documents saved before they existed.
+// Returns the line size in mm.
+export function figureCfg(d = state.doc) {
+  const w = Number(d && d.lineW);
+  if (d) d.lineW = Number.isFinite(w) && w > 0 ? w : 0.35;
+  return d ? d.lineW : 0.35;
+}
+
+// Stroke width for new shapes: the figure's line size.
+export function figureLineW() {
+  return figureCfg();
+}
+
+// Set the figure line size on every layer that has a stroke.
+export function applyFigureLineWidth(mm) {
+  let n = 0;
+  for (const L of state.doc.layers) {
+    if (typeof L.strokeW === 'number') { L.strokeW = mm; n++; }
+  }
+  return n;
+}
+
+// Grid settings, created on demand so documents saved before the grid existed still work.
+export function gridCfg(d = state.doc) {
+  if (!d.grid) d.grid = { on: true, snap: true, step: 5 };
+  if (typeof d.grid.on !== 'boolean') d.grid.on = true;
+  if (typeof d.grid.snap !== 'boolean') d.grid.snap = true;
+  const s = Number(d.grid.step);
+  d.grid.step = Number.isFinite(s) && s >= 0.5 ? s : 5;
+  return d.grid;
 }
 
 export function layerDefaults(type, extra = {}) {
@@ -61,16 +127,18 @@ export function layerDefaults(type, extra = {}) {
     id: uid(), type, name: type, x: 0, y: 0, w: 40, h: 30, rot: 0,
     opacity: 1, blend: 'normal', visible: true, locked: false,
   };
+  // every new stroke starts at the figure's line size
+  const lw = state.doc ? figureLineW() : 0.35;
   const map = {
     image: {
       name: 'Image', assetId: null, crop: { x: 0, y: 0, w: 1, h: 1 },
       vignette: { on: false, mode: 'mask', shape: 'ellipse', cx: 0.5, cy: 0.5, r: 0.9, feather: 0.35, invert: false, amount: 0.65 },
-      border: { on: false, color: '#111318', w: 0.3 },
+      border: { on: false, color: '#111318', w: 0.3, shape: 'rect', radius: 2, dash: 0, dashStyle: 'solid' },
     },
-    rect: { name: 'Rectangle', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: 0.35, dash: 0, radius: 0 },
-    ellipse: { name: 'Ellipse', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: 0.35, dash: 0 },
-    line: { name: 'Line', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'none', head: 2.2, headStyle: 'triangle', curve: 0 },
-    arrow: { name: 'Arrow', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: 0.35, dash: 0, arrow: 'end', head: 2.2, headStyle: 'triangle', curve: 0 },
+    rect: { name: 'Rectangle', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: lw, dash: 0, dashStyle: 'solid', radius: 0 },
+    ellipse: { name: 'Ellipse', fill: '#ffffff', fillOn: true, stroke: '#111318', strokeOn: true, strokeW: lw, dash: 0, dashStyle: 'solid' },
+    line: { name: 'Line', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: lw, dash: 0, dashStyle: 'solid', arrow: 'none', head: 2.2, headStyle: 'triangle', curve: 0, wave: 0, waveLen: 8 },
+    arrow: { name: 'Arrow', x1: 10, y1: 10, x2: 40, y2: 10, stroke: '#111318', strokeW: lw, dash: 0, dashStyle: 'solid', arrow: 'end', head: 2.2, headStyle: 'triangle', curve: 0, wave: 0, waveLen: 8 },
     text: {
       name: 'Text', text: 'Text', sizePt: 8, family: 'Helvetica Neue', bold: false, italic: false,
       weight: 400, color: '#111318', align: 'left', lh: 1.25,
@@ -84,7 +152,7 @@ export function layerDefaults(type, extra = {}) {
     scalebar: { name: 'Scale bar', w: 10, h: 1.1, color: '#111318', label: '5 µm', labelSizePt: 7, ticks: true },
     callout: {
       name: 'Callout', n: 1, shape: 'circle', w: 6, h: 6, fill: '#ffffff', fillOn: true,
-      stroke: '#111318', strokeOn: true, strokeW: 0.4, color: '#111318', bold: true,
+      stroke: '#111318', strokeOn: true, strokeW: lw, color: '#111318', bold: true,
     },
     svg: { name: 'Icon', assetId: null, svg: '', color: '', w: 12, h: 12 },
   };
@@ -191,6 +259,80 @@ export function arrowPolyline(L, perSeg = 14) {
   return out;
 }
 
+// ---- wavy lines: a sine offset riding on the straight/curved/bent path.
+// `wave` is the amplitude in mm, `waveLen` the length of one full cycle. The number of cycles
+// is rounded to a whole number so the wave starts and ends exactly on the path.
+export function wavyPolyline(L) {
+  const base = arrowPolyline(L, 24);
+  const amp = Math.abs(L.wave || 0);
+  if (amp < 0.01 || base.length < 2) return base;
+  // densify the base path to ~0.4 mm steps so the offset follows bends smoothly
+  const fine = [];
+  for (let i = 0; i < base.length - 1; i++) {
+    const a = base[i], b = base[i + 1];
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    const n = Math.max(1, Math.ceil(d / 0.4));
+    for (let k = 0; k < n; k++) fine.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n });
+  }
+  fine.push({ ...base[base.length - 1] });
+  const cum = [0];
+  for (let i = 1; i < fine.length; i++) {
+    cum[i] = cum[i - 1] + Math.hypot(fine[i].x - fine[i - 1].x, fine[i].y - fine[i - 1].y);
+  }
+  const total = cum[cum.length - 1] || 0.001;
+  const cycles = Math.max(1, Math.round(total / Math.max(0.5, L.waveLen || 8)));
+  const wl = total / cycles;
+  // Fade the wave into both ends (smoothstep, so the slope goes to zero too): the path then
+  // leaves and arrives along the chord, and an arrow head sits straight on the tip.
+  const taper = Math.min(0.15 * total, 0.6 * wl);
+  const env = (t) => {
+    const u = Math.min(1, Math.max(0, Math.min(t, 1 - t) * total / Math.max(1e-6, taper)));
+    return u * u * (3 - 2 * u);
+  };
+  return fine.map((p, i) => {
+    const a = fine[Math.max(0, i - 1)], b = fine[Math.min(fine.length - 1, i + 1)];
+    let nx = -(b.y - a.y), ny = b.x - a.x;
+    const d = Math.hypot(nx, ny) || 1;
+    const s = amp * env(cum[i] / total) * Math.sin((2 * Math.PI * cum[i]) / wl);
+    return { x: p.x + (nx / d) * s, y: p.y + (ny / d) * s };
+  });
+}
+
+// The points a line/arrow is stroked through (wave-aware).
+export function arrowDrawPoints(L) {
+  return (Math.abs(L.wave || 0) > 0.01) ? wavyPolyline(L) : arrowPolyline(L);
+}
+
+// Whether a head is drawn along the overall direction (chord) instead of the local tangent.
+// Wavy arrows default to a straight tip: a sine arrives at its steepest slope, and a head that
+// follows it looks like it is falling off the line.
+export function tipStraight(L) {
+  if (typeof L.tipStraight === 'boolean') return L.tipStraight;
+  // pure wavy arrows: chord. Wavy + bent (or bent only): follow the path, which is smooth there.
+  return Math.abs(L.wave || 0) > 0.01 && Math.abs(L.curve || 0) < 0.01;
+}
+
+// End points plus the angle each head points (outward), both along the path and along the chord.
+export function arrowEndGeometry(L) {
+  const pts = arrowDrawPoints(L);
+  const n = pts.length;
+  const a = pts[0], b = pts[n - 1];
+  const chord = Math.atan2(b.y - a.y, b.x - a.x);
+  return {
+    pts,
+    first: {
+      p: a,
+      ang: Math.atan2(a.y - pts[1].y, a.x - pts[1].x),
+      chord: chord + Math.PI,
+    },
+    last: {
+      p: b,
+      ang: Math.atan2(b.y - pts[n - 2].y, b.x - pts[n - 2].x),
+      chord,
+    },
+  };
+}
+
 // Insert a point on the segment closest to `pt`, keeping the shape.
 export function insertArrowPoint(L, pt) {
   const pts = arrowPoints(L);
@@ -259,9 +401,16 @@ export function layerCorners(L) {
   ];
   return pts.map(p => rotPt(p, c, L.rot));
 }
+// Only box layers rotate; a line/arrow is defined by its nodes.
+export function canRotate(L) {
+  return !!L && L.type !== 'line' && L.type !== 'arrow';
+}
+
 export function layerBBox(L) {
   if (L.type === 'line' || L.type === 'arrow') {
-    const pts = (L.curve || (L.pts && L.pts.length > 2)) ? arrowPolyline(L) : arrowPoints(L);
+    const pts = Math.abs(L.wave || 0) > 0.01
+      ? wavyPolyline(L)
+      : (L.curve || (L.pts && L.pts.length > 2)) ? arrowPolyline(L) : arrowPoints(L);
     const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     const y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -274,7 +423,7 @@ export function layerBBox(L) {
 export function hitLayer(L, pt, tol = 1.2) {
   if (!L.visible || L.locked) return false;
   if (L.type === 'line' || L.type === 'arrow') {
-    const pts = arrowPolyline(L);
+    const pts = arrowDrawPoints(L);
     let d = Infinity;
     for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(pt, pts[i], pts[i + 1]));
     return d <= Math.max(tol, L.strokeW * 1.4);
@@ -390,6 +539,7 @@ export function select(id) {
   if (state.sel === id) return;
   state.sel = id;
   state.cropEdit = null;
+  state.warpEdit = null;
   emit('selection');
 }
 
@@ -405,6 +555,7 @@ function restore(json) {
   state.doc = JSON.parse(json);
   if (state.sel && !findLayer(state.sel)) state.sel = null;
   state.cropEdit = null;
+  state.warpEdit = null;
   emit('doc'); emit('layers'); emit('selection'); changed();
 }
 export function pushUndo() {
@@ -464,6 +615,24 @@ export function toast(msg, ms = 2200) {
   toast._t = setTimeout(() => { state.msg = ''; emit('toast', ''); }, ms);
 }
 
+// ---------------------------------------------------------------- autosave
+// A silent crash draft on a fixed 30 s cadence. `changed()` only raises a flag; the timer
+// writes it when it fires, so a burst of edits costs one write. Nothing is announced: no
+// toast, no "saved" state — the library save stays the only visible event.
+export const AUTOSAVE_MS = 30000;
+let autosavePending = false;
+let autosaveTimer = null;
+
+export function scheduleAutosave() { autosavePending = true; }
+
+// True when edits have accumulated since the last draft write (used by the unload flush).
+export function hasPendingAutosave() { return autosavePending; }
+
+export function startAutosave() {
+  if (autosaveTimer) return;
+  autosaveTimer = setInterval(() => { if (autosavePending) flushAutosave(); }, AUTOSAVE_MS);
+}
+
 // autosave to disk (backend keeps it out of localStorage's 5 MB)
 export async function autosaveNow() {
   try {
@@ -471,17 +640,15 @@ export async function autosaveNow() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ doc: serializeDoc() }),
     });
-    return await r.json();
+    const j = await r.json();
+    if (j && j.ok) autosavePending = false;
+    return j;
   } catch (_) { return { ok: false }; }  // offline is fine, the session stays in memory
 }
 
-export function scheduleAutosave() {
-  clearTimeout(state.saveTimer);
-  state.saveTimer = setTimeout(() => { autosaveNow(); }, 900);
-}
-
+// Write the draft right now (left the editor, saved, closing the tab). Silent as well.
 export async function flushAutosave() {
-  clearTimeout(state.saveTimer);
+  if (!state.doc) return { ok: false };
   return autosaveNow();
 }
 

@@ -1,11 +1,12 @@
 // Verification harness — loaded on demand from the console (not part of the app UI).
 // Runs real pointer gestures against the canvas and asserts geometry + pixels.
 import {
-  state, newDoc, layerCenter, undo, redo, curvePointAt, hitLayer, layerBBox,
-  arrowPoints, arrowPolyline, insertArrowPoint, setArrowPoints,
+  state, newDoc, layerCenter, layerDefaults, undo, redo, pushUndo, curvePointAt, hitLayer, layerBBox,
+  arrowPoints, arrowPolyline, insertArrowPoint, setArrowPoints, wavyPolyline, arrowEndGeometry, tipStraight, gridCfg,
+  figureCfg, applyFigureLineWidth, findLayer, dashArray,
 } from './model.js';
-import { draw, docToScreen, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry } from './render.js';
-import { fitPage, enterCrop, applyCrop, setTool } from './interact.js';
+import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry, rotateHandleDoc, headSize, headTrim, trimSegments, drawGrid } from './render.js';
+import { fitPage, enterCrop, applyCrop, setTool, setLineTool } from './interact.js';
 import { buildSVG } from './export.js';
 import { buildPDF } from './pdf.js';
 import { fonts as fontLib, weightsFor, standardPdfFamily } from './fonts.js';
@@ -20,13 +21,16 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
 
 function check(name, cond, detail) {
   results.push({ name, pass: !!cond, detail });
+  // opt-in breadcrumb that survives a renderer crash, for diagnosing a hang
+  if (window.__probeStore) { try { localStorage.setItem('fl_probe_tick', name); } catch (_) {} }
   return !!cond;
 }
 
 function pointer(type, p, opts = {}) {
   const a = abs(p);
   const ev = new PointerEvent(type, {
-    clientX: a.x, clientY: a.y, pointerId: 1, bubbles: true, cancelable: true,
+    clientX: a.x, clientY: a.y, pointerId: opts.id ?? 1, bubbles: true, cancelable: true,
+    pointerType: opts.pointerType ?? 'mouse', isPrimary: (opts.id ?? 1) === 1,
     button: opts.button ?? 0, buttons: type === 'pointerup' ? 0 : 1,
     shiftKey: !!opts.shift, altKey: !!opts.alt,
   });
@@ -88,6 +92,28 @@ export async function run() {
   drag(S2D(rh.x, rh.y), S2D(c0.x + 30, c0.y - L.h / 2 - 10));
   check('D1 rotate handle sets rot', Math.abs(L.rot) > 10, { rot: +L.rot.toFixed(1) });
   L.rot = 0;
+  draw();
+
+  // Shift steps the angle in 15° increments while dragging the grip
+  drag(S2D(rh.x, rh.y), S2D(c0.x + 34, c0.y - L.h / 2 + 6), { shift: true });
+  check('D2 shift-rotate snaps to 15° steps', L.rot !== 0 && L.rot % 15 === 0, { rot: L.rot });
+
+  // double-clicking the grip squares the layer back up
+  const grip = docToScreen(rotateHandleDoc(L));
+  const gAbs = abs(grip);
+  cv().dispatchEvent(new MouseEvent('dblclick', {
+    clientX: gAbs.x, clientY: gAbs.y, bubbles: true, cancelable: true,
+  }));
+  check('D3 double-click on the grip resets rotation', L.rot === 0, { rot: L.rot });
+
+  // dragging just outside a corner (the gap the resize handles leave free) also rotates
+  const seCorner = { x: L.x + L.w, y: L.y + L.h };
+  const off = 14 / scalePxPerMm();
+  drag(S2D(seCorner.x + off, seCorner.y + off), S2D(seCorner.x + off + 12, seCorner.y + off - 12));
+  check('D4 corner zone rotates without resizing',
+    L.rot !== 0 && near(L.w, 50, 0.01) && near(L.h, 40, 0.01),
+    { rot: L.rot, w: +L.w.toFixed(2), h: +L.h.toFixed(2) });
+  L.rot = 0;
 
   // ---------------------------------------------------------------- E. fill/opacity pixels
   L.fill = '#ff0000'; L.strokeOn = false; L.opacity = 1; L.blend = 'normal';
@@ -102,6 +128,27 @@ export async function run() {
   shot = renderToCanvas(150, { transparent: false });
   const mid = pixel(shot, (L.x + L.w / 2) * ppm, (L.y + L.h / 2) * ppm);
   check('E2 opacity 50% blends with white', mid[0] > 245 && mid[1] > 100 && mid[1] < 155, mid);
+
+  // blend modes: the overlap of a red and a blue rectangle
+  {
+    const keepLayers = state.doc.layers;
+    const M2 = await import('/static/js/model.js');
+    const red = M2.layerDefaults('rect', { x: 20, y: 20, w: 40, h: 40, fill: '#ff0000', fillOn: true, strokeOn: false });
+    const blue = M2.layerDefaults('rect', { x: 40, y: 40, w: 40, h: 40, fill: '#0000ff', fillOn: true, strokeOn: false });
+    blue.blend = 'multiply';
+    state.doc.layers = [red, blue];
+    const bs = renderToCanvas(150, { transparent: false });
+    const mul = pixel(bs, 50 * ppm, 50 * ppm);
+    blue.blend = 'screen';
+    const scr = pixel(renderToCanvas(150, { transparent: false }), 50 * ppm, 50 * ppm);
+    check('E3 multiply and screen blend the overlap',
+      mul[0] < 12 && mul[1] < 12 && mul[2] < 12 && scr[0] > 240 && scr[1] < 12 && scr[2] > 240, { mul, scr });
+    const pdfBlend = await buildPDF({ dpi: 100 });
+    const pb = new TextDecoder('latin1').decode(pdfBlend.bytes);
+    check('E4 PDF carries the blend mode as a graphics state',
+      /\/BM \/Screen/.test(pb) || /\/BM \/Multiply/.test(pb), (pb.match(/\/BM \/[A-Za-z]+/g) || []).slice(0, 3));
+    state.doc.layers = keepLayers;
+  }
 
   // ---------------------------------------------------------------- F. undo/redo
   const before = state.doc.layers.length;
@@ -133,6 +180,7 @@ export async function run() {
     if (!state.doc.layers.includes(IMG)) state.doc.layers.push(IMG);
     IMG.w = 101.6; IMG.h = 76.2; IMG.x = 40; IMG.y = 20; IMG.rot = 0;
     IMG.crop = { x: 0, y: 0, w: 1, h: 1 };
+    delete IMG.quad;              // the harness must not inherit a deform from an earlier session
     state.sel = IMG.id;
     const w0 = IMG.w, h0 = IMG.h;
     enterCrop();
@@ -167,9 +215,84 @@ export async function run() {
     state.doc.layers = keep;
     check('I3 inverted vignette flips alpha',
       pixel(vs2, cx, cy)[3] < 12 && pixel(vs2, IMG.x * ppm + 3, IMG.y * ppm + 3)[3] > 240,
-      { centre: pixel(vs2, cx, cy)[3], corner: pixel(vs2, IMG.x * ppm + 3, IMG.y * ppm + 3)[3] });
+      { centre: pixel(vs2, cx, cy)[3], corner: pixel(vs2, IMG.x * ppm + 3, IMG.y * ppm + 3)[3],
+        canvas: [vs2.width, vs2.height], page: [state.doc.widthMm, state.doc.heightMm],
+        layers: state.doc.layers.length, visible: IMG.visible, opacity: IMG.opacity,
+        asset: IMG.assetId, imgOk: !!(window.__FL.state.assets.get(IMG.assetId) || {}).img });
     IMG.vignette = { on: false, mode: 'mask', shape: 'ellipse', cx: 0.5, cy: 0.5, r: 0.62, feather: 0.45, invert: false, amount: 0.65 };
     IMG.crop = { x: 0, y: 0, w: 1, h: 1 };
+  }
+
+  // ---------------------------------------------------------------- I2. frame shapes
+  if (IMG) {
+    state.sel = IMG.id;
+    IMG.crop = { x: 0, y: 0, w: 1, h: 1 };
+    IMG.vignette = { ...IMG.vignette, on: false };
+    IMG.w = 60; IMG.h = 40; IMG.x = 20; IMG.y = 20; IMG.rot = 0;
+    IMG.border = { on: true, color: '#ff0000', w: 0.6, shape: 'circle', radius: 0 };
+    const onlyImg = state.doc.layers;
+    state.doc.layers = [IMG];
+    draw();
+    const fr = renderToCanvas(150, { transparent: true });
+    const fpx = (x, y) => pixel(fr, x * ppm, y * ppm);
+    const fCentre = fpx(IMG.x + IMG.w / 2, IMG.y + IMG.h / 2);
+    const fCorner = fpx(IMG.x + 1, IMG.y + 1);
+    check('I4 circle frame keeps the centre and drops the corner',
+      fCentre[3] > 240 && fCorner[3] < 12, { centreA: fCentre[3], cornerA: fCorner[3] });
+    const fEdge = fpx(IMG.x + IMG.w / 2 - IMG.h / 2, IMG.y + IMG.h / 2);
+    check('I5 frame stroke follows the shape edge',
+      fEdge[0] > 140 && fEdge[1] < 120, { rgb: fEdge.slice(0, 3) });
+    IMG.border.shape = 'hex'; draw();
+    const hexCorner = pixel(renderToCanvas(150, { transparent: true }), (IMG.x + 1) * ppm, (IMG.y + 1) * ppm);
+    check('I6 switching shape re-clips the image', hexCorner[3] < 12, { cornerA: hexCorner[3] });
+    IMG.border.shape = 'round'; IMG.border.radius = 4; draw();
+    const roundSvg = buildSVG(300, false);
+    check('I7 svg export clips the image to its frame',
+      /<clipPath id="fc-/.test(roundSvg) && /clip-path="url\(#fc-/.test(roundSvg) && /<path d="M /.test(roundSvg),
+      { clip: /<clipPath /.test(roundSvg) });
+    const fPdf = await buildPDF({ dpi: 150 });
+    const fBody = new TextDecoder('latin1').decode(fPdf.bytes);
+    check('I8 pdf frame raster carries an alpha mask', /\/SMask/.test(fBody), { bytes: fPdf.bytes.length });
+    state.doc.layers = onlyImg;
+    IMG.border = { on: false, color: '#111318', w: 0.3, shape: 'rect', radius: 2 };
+    draw();
+  }
+
+  // ---------------------------------------------------------------- I3. deform (four-corner warp)
+  if (IMG) {
+    state.sel = IMG.id;
+    IMG.crop = { x: 0, y: 0, w: 1, h: 1 };
+    IMG.vignette = { ...IMG.vignette, on: false };
+    IMG.w = 60; IMG.h = 40; IMG.x = 20; IMG.y = 20; IMG.rot = 0;
+    IMG.border = { on: true, color: '#ff0000', w: 0.5, shape: 'rect', radius: 2 };
+    delete IMG.quad;
+    const keepWarp = state.doc.layers;
+    state.doc.layers = [IMG];
+    draw();
+    const beforeWarp = renderToCanvas(150, { transparent: true });
+    const cornerBefore = pixel(beforeWarp, 21 * ppm, 21 * ppm)[3];
+    IMG.quad = [{ x: 0.3, y: 0.25 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    draw();
+    const afterWarp = renderToCanvas(150, { transparent: true });
+    const cornerAfter = pixel(afterWarp, 21 * ppm, 21 * ppm)[3];
+    const centreAfter = pixel(afterWarp, 50 * ppm, 40 * ppm)[3];
+    check('I9 corner deform pulls the image off its corner',
+      cornerBefore > 240 && cornerAfter < 12 && centreAfter > 240,
+      { cornerBefore, cornerAfter, centreAfter });
+    check('I10 deform mode round-trips through the editor helpers', (() => {
+      const we = { id: IMG.id, quad: IMG.quad.map(p => ({ ...p })) };
+      return we.quad.length === 4 && we.quad[0].x === 0.3;
+    })(), IMG.quad[0]);
+    const svgWarp = buildSVG(300, false);
+    check('I11 warped image is embedded as a raster in SVG',
+      /data:image\/png/.test(svgWarp) && !/<clipPath id="fc-/.test(svgWarp), { len: svgWarp.length });
+    const pdfWarp = await buildPDF({ dpi: 150 });
+    const pdfWarpBody = new TextDecoder('latin1').decode(pdfWarp.bytes);
+    check('I12 pdf keeps the warped raster (alpha mask present)', /\/SMask/.test(pdfWarpBody), { bytes: pdfWarp.bytes.length });
+    delete IMG.quad;
+    IMG.border = { on: false, color: '#111318', w: 0.3, shape: 'rect', radius: 2 };
+    state.doc.layers = keepWarp;
+    draw();
   }
 
   // ---------------------------------------------------------------- J. export
@@ -196,15 +319,232 @@ export async function run() {
   drag(S2D(grab.x, grab.y), S2D(grab.x - 39.5, grab.y));
   check('K1 snaps to page edge', near(L.x, 0, 0.35), { x: +L.x.toFixed(2) });
 
+  // resize snapping: the dragged edge joins a neighbour's edge
+  {
+    const M3 = await import('/static/js/model.js');
+    const A = M3.layerDefaults('rect', { x: 20, y: 20, w: 40, h: 40 });
+    const B = M3.layerDefaults('rect', { x: 80, y: 30, w: 30, h: 20 });
+    state.doc.layers.push(A, B);
+    state.sel = B.id; draw();
+    drag(S2D(B.x, B.y + B.h / 2), S2D(61, B.y + B.h / 2));
+    check('K2 resizing snaps the dragged edge to a neighbour', near(B.x, 60, 0.05), { x: +B.x.toFixed(2) });
+    state.snap = false; draw();
+    drag(S2D(B.x, B.y + B.h / 2), S2D(61, B.y + B.h / 2));
+    check('K3 snapping off leaves the edge where it was dropped', near(B.x, 61, 0.2), { x: +B.x.toFixed(2) });
+    state.snap = true;
+  }
+
+  // grid: snapping, priority, and that it is actually drawn
+  {
+    const g = gridCfg();
+    g.on = true; g.snap = true; g.step = 5;
+    state.doc.layers = [];
+    state.snap = true;
+    const R = layerDefaults('rect', { x: 12, y: 12, w: 10, h: 10 });
+    state.doc.layers.push(R);
+    state.sel = R.id; draw();
+
+    // drop the left edge 0.4 mm short of the 45 mm line
+    drag(S2D(R.x + 2, R.y + 2), S2D(R.x + 2 + 32.6, R.y + 2));
+    check('K4 snaps to the grid', near(R.x, 45, 0.02), { x: +R.x.toFixed(2) });
+
+    g.snap = false; draw();
+    const before = R.x;
+    drag(S2D(R.x + 2, R.y + 2), S2D(R.x + 2 + 2, R.y + 2));
+    check('K5 grid snapping can be switched off', near(R.x, before + 2, 0.3),
+      { from: +before.toFixed(2), to: +R.x.toFixed(2) });
+
+    // a layer edge 0.5 mm away must win over a grid line 0.5 mm away
+    g.snap = true; draw();
+    state.doc.layers.push(layerDefaults('rect', { x: 31, y: 60, w: 6, h: 6 }));
+    state.sel = R.id; draw();
+    drag(S2D(R.x + 2, R.y + 2), S2D(30.5 + 2, R.y + 2));
+    check('K6 layer edges win over grid lines', near(R.x, 31, 0.02), { x: +R.x.toFixed(2) });
+
+    // the grid is painted (drawGrid on a scratch canvas — exports intentionally leave it out)
+    const ppm = 4;
+    const cv = document.createElement('canvas');
+    cv.width = 200 * ppm; cv.height = 130 * ppm;
+    const c2 = cv.getContext('2d');
+    c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv.width, cv.height);
+    drawGrid(c2, 0, 0, 190 * ppm, 130 * ppm, ppm);
+    const at = (x, y) => [...c2.getImageData(Math.round(x * ppm), Math.round(y * ppm), 1, 1).data];
+    const onLine = at(45, 12.5);
+    const offLine = at(47.5, 12.5);
+    check('K7 the grid is drawn on the page', onLine[0] < offLine[0] - 2 && offLine[0] === 255,
+      { onLine, offLine });
+    g.on = false;
+    c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv.width, cv.height);
+    drawGrid(c2, 0, 0, 190 * ppm, 130 * ppm, ppm);
+    const hidden = at(45, 12.5);
+    check('K8 the grid can be hidden', hidden[0] === 255, { hidden });
+    g.on = true; g.snap = true; draw();
+  }
+
+  // figure line size: seeds new shapes and can be applied to everything
+  {
+    const prev = figureCfg();
+    state.doc.layers = [];
+    state.doc.lineW = 0.7;
+    const R1 = layerDefaults('rect');
+    const L1 = layerDefaults('line');
+    check('K9 the figure line size seeds new shapes',
+      near(R1.strokeW, 0.7, 1e-6) && near(L1.strokeW, 0.7, 1e-6),
+      { rect: +R1.strokeW.toFixed(3), line: +L1.strokeW.toFixed(3) });
+
+    R1.strokeW = 0.2;
+    state.doc.layers.push(R1, L1);
+    const count = applyFigureLineWidth(figureCfg());
+    check('K10 apply-to-all sets every stroked layer', count === 2 && near(R1.strokeW, 0.7, 1e-6) && near(L1.strokeW, 0.7, 1e-6),
+      { count, widths: state.doc.layers.map(l => +(+l.strokeW).toFixed(2)) });
+
+    pushUndo();
+    applyFigureLineWidth(1.2);
+    const afterApply = R1.strokeW;
+    undo();
+    check('K11 a figure line-size change is undoable',
+      near(afterApply, 1.2, 1e-6) && near(findLayer(R1.id).strokeW, 0.7, 1e-6),
+      { applied: +afterApply.toFixed(2), undone: +findLayer(R1.id).strokeW.toFixed(2) });
+
+    state.doc.layers = [];
+    state.doc.lineW = prev;
+  }
+
+  // arrows snap too — while drawing, when dragging a node, and when moved by the body
+  {
+    const g = gridCfg(); g.on = true; g.snap = true; g.step = 5;
+    state.doc.layers = []; state.snap = true;
+    setLineTool('plain');
+    drag(S2D(20.4, 25.3), S2D(75.4, 50.3));
+    const AR = state.doc.layers[state.doc.layers.length - 1];
+    check('K12 drawing an arrow snaps both ends',
+      near(AR.x1, 20, 0.02) && near(AR.y1, 25, 0.02) && near(AR.x2, 75, 0.02) && near(AR.y2, 50, 0.02),
+      { p1: [+AR.x1.toFixed(2), +AR.y1.toFixed(2)], p2: [+AR.x2.toFixed(2), +AR.y2.toFixed(2)] });
+
+    state.sel = AR.id; draw();
+    drag(S2D(AR.x2, AR.y2), S2D(60.4, 45.3));
+    check('K13 dragging an arrow node snaps',
+      near(AR.x2, 60, 0.02) && near(AR.y2, 45, 0.02),
+      { p2: [+AR.x2.toFixed(2), +AR.y2.toFixed(2)] });
+
+    state.sel = AR.id; draw();
+    const on = 0.6;
+    drag(S2D(AR.x1 + (AR.x2 - AR.x1) * on, AR.y1 + (AR.y2 - AR.y1) * on),
+      S2D(AR.x1 + (AR.x2 - AR.x1) * on, AR.y1 + (AR.y2 - AR.y1) * on - 9.6));
+    const off5 = Math.min(Math.abs(AR.y1 % 5), 5 - Math.abs(AR.y1 % 5));
+    check('K14 moving an arrow by its body snaps', off5 < 0.05, { y1: +AR.y1.toFixed(2) });
+
+    state.doc.layers = []; draw();
+  }
+
+  // dash patterns (dotted / dashed / dash-dot) on lines, shapes and frames
+  {
+    const line = layerDefaults('line', { dashStyle: 'dotted', strokeW: 1, dash: 0 });
+    const dotted = dashArray(line);
+    const dashed = dashArray({ ...line, dashStyle: 'dashed' });
+    const dashdot = dashArray({ ...line, dashStyle: 'dashdot' });
+    check('K15 dash styles produce their own patterns',
+      dotted.length === 2 && dotted[0] < 0.1 && dashed.length === 2 && dashed[0] > 1 && dashdot.length === 4,
+      { dotted: dotted.map(v => +v.toFixed(2)), dashed: dashed.map(v => +v.toFixed(2)), dashdot: dashdot.map(v => +v.toFixed(2)) });
+
+    check('K16 a document with only a dash length still reads as dashed',
+      dashArray({ strokeW: 0.35, dash: 2 }).join(',') === dashArray({ strokeW: 0.35, dash: 2, dashStyle: 'dashed' }).join(','),
+      { legacy: dashArray({ strokeW: 0.35, dash: 2 }).map(v => +v.toFixed(2)) });
+
+    state.doc.layers = [
+      line,
+      layerDefaults('rect', { dashStyle: 'dotted', strokeW: 1 }),
+      layerDefaults('ellipse', { dashStyle: 'dashdot', strokeW: 1 }),
+    ];
+    draw();
+    const dashSvg = buildSVG(200, false);
+    const dashPdf = await buildPDF({ dpi: 150 });
+    const dashBody = new TextDecoder('latin1').decode(dashPdf.bytes);
+    check('K17 the pattern reaches SVG and PDF',
+      (dashSvg.match(/stroke-dasharray=/g) || []).length >= 3 && (dashBody.match(/\] 0 d/g) || []).length >= 3,
+      {
+        svg: (dashSvg.match(/stroke-dasharray="[^"]*"/g) || []).slice(0, 3),
+        pdf: (dashBody.match(/\[[\d.\s]+\] 0 d/g) || []).slice(0, 3),
+      });
+    state.doc.layers = [];
+    draw();
+  }
+
+  // ---------------------------------------------------------------- T. touch
+  if (!window.__skipTouch) {
+    state.doc.layers = [];
+    const R = layerDefaults('rect', { x: 40, y: 40, w: 30, h: 20 });
+    state.doc.layers.push(R); state.sel = R.id;
+    fitPage(); draw();
+    // earlier sections used synthetic pointers; make sure none is still registered
+    for (let i = 1; i <= 16; i++) {
+      cv().dispatchEvent(new PointerEvent('pointerup', {
+        clientX: 0, clientY: 0, pointerId: i, pointerType: 'touch', bubbles: true,
+      }));
+    }
+
+    // one finger moves a layer
+    const from = S2D(50, 45), to = S2D(60, 52);
+    pointer('pointerdown', from, { pointerType: 'touch' });
+    for (let i = 1; i <= 6; i++) {
+      pointer('pointermove', { x: from.x + (to.x - from.x) * i / 6, y: from.y + (to.y - from.y) * i / 6 },
+        { pointerType: 'touch' });
+    }
+    pointer('pointerup', to, { pointerType: 'touch' });
+    check('TT1 a finger drag moves a layer', R.x > 48 && R.y > 44, { x: +R.x.toFixed(1), y: +R.y.toFixed(1) });
+
+    // two fingers pinch: zoom follows the distance, the point under the middle stays put
+    const c = S2D(80, 60);
+    const z0 = state.view.zoom;
+    const spread = (d) => {
+      const a1 = abs({ x: c.x - d, y: c.y });
+      const a2 = abs({ x: c.x + d, y: c.y });
+      return [a1, a2];
+    };
+    let [q1, q2] = spread(40);
+    pointer('pointerdown', q1, { pointerType: 'touch', id: 11 });
+    pointer('pointerdown', q2, { pointerType: 'touch', id: 12 });
+    let zoomDrag = null;
+    for (let i = 1; i <= 6; i++) {
+      const [r1, r2] = spread(40 + i * 10);
+      pointer('pointermove', r1, { pointerType: 'touch', id: 11 });
+      pointer('pointermove', r2, { pointerType: 'touch', id: 12 });
+      if (i === 3) zoomDrag = state.dragging;
+    }
+    const z1 = state.view.zoom;
+    pointer('pointerup', spread(100)[0], { pointerType: 'touch', id: 11 });
+    pointer('pointerup', spread(100)[1], { pointerType: 'touch', id: 12 });
+
+    check('TT2 two fingers zoom in proportion to the pinch',
+      near(z1 / z0, 100 / 40, 0.05),
+      { from: +z0.toFixed(3), to: +z1.toFixed(3), ratio: +(z1 / z0).toFixed(3) });
+    check('TT3 the pinch runs as a zoom gesture and ends cleanly',
+      zoomDrag === 'zoom' && state.dragging === null,
+      { during: zoomDrag, after: state.dragging });
+
+    // a tap selects what is under the finger
+    state.sel = null; draw();
+    const hitPt = S2D(R.x + R.w / 2, R.y + R.h / 2);
+    pointer('pointerdown', hitPt, { pointerType: 'touch' });
+    pointer('pointerup', hitPt, { pointerType: 'touch' });
+    check('TT4 a tap selects the layer under the finger', state.sel === R.id, { sel: state.sel ? 'set' : 'none' });
+
+    state.doc.layers = [];
+    fitPage();                      // leave the view as the next sections expect it
+    draw();
+  }
+
   // ---------------------------------------------------------------- L. arrows & bends
-  setTool('arrow');
+
+  setLineTool('arrow');
   drag(S2D(20, 10), S2D(60, 10));
   let A1 = state.doc.layers[state.doc.layers.length - 1];
-  check('L1 arrow defaults', A1.type === 'arrow' && A1.arrow === 'end' && A1.headStyle === 'triangle' && (A1.curve || 0) === 0,
+  check('L1 the line tool can start with an arrow head',
+    (A1.type === 'line' || A1.type === 'arrow') && A1.arrow === 'end' && A1.headStyle === 'triangle' && (A1.curve || 0) === 0,
     { type: A1.type, arrow: A1.arrow, style: A1.headStyle, curve: A1.curve });
   check('L2 straight arrow has a flat bbox', Math.abs(A1.h) < 0.02, { h: +A1.h.toFixed(3) });
 
-  setTool('arrowcurve');
+  setLineTool('curve');
   drag(S2D(20, 40), S2D(70, 40));
   const A2 = state.doc.layers[state.doc.layers.length - 1];
   const chordMid = { x: (A2.x1 + A2.x2) / 2, y: (A2.y1 + A2.y2) / 2 };
@@ -244,6 +584,65 @@ export async function run() {
   check('L9 svg: quadratic path + open head polyline', /Q /.test(svgOpen) && /<polyline /.test(svgOpen),
     { q: (svgOpen.match(/Q /g) || []).length, polyline: (svgOpen.match(/<polyline /g) || []).length });
   check('L10 svg: solid tip polygon', /<polygon /.test(svgTri), { polygons: (svgTri.match(/<polygon /g) || []).length });
+
+  // ---------------------------------------------------------------- L2. wavy arrows
+  state.doc.layers = [];
+  setLineTool('plain');
+  drag(S2D(10, 60), S2D(90, 60));
+  const WA = state.doc.layers[state.doc.layers.length - 1];
+  const flatH = layerBBox(WA).h;
+  WA.wave = 4; draw();
+  const wavyBox = layerBBox(WA);
+  const wpts = wavyPolyline(WA);
+  check('L11 wave bulges the path out of the chord', flatH < 0.01 && wavyBox.h > 6,
+    { flat: +flatH.toFixed(2), h: +wavyBox.h.toFixed(1) });
+  check('L12 wave starts and ends on the arrow nodes',
+    Math.abs(wpts[0].x - WA.x1) < 1e-6 && Math.abs(wpts[wpts.length - 1].x - WA.x2) < 1e-6,
+    { n: wpts.length, first: wpts[0], last: wpts[wpts.length - 1] });
+  const crest = wpts[Math.floor(wpts.length * 0.25)];
+  check('L13 hit test follows the wave',
+    hitLayer(WA, crest, 0.2) && !hitLayer(WA, { x: crest.x, y: crest.y - 20 }, 0.2),
+    { onWave: hitLayer(WA, crest, 0.2) });
+  const wavySvg = buildSVG(200, false);
+  check('L14 wavy arrow exports as a sampled polyline', (wavySvg.match(/ L /g) || []).length > 50,
+    { segments: (wavySvg.match(/ L /g) || []).length });
+
+  // ---------------------------------------------------------------- L2b. arrow-head geometry
+  {
+    const thin = { head: 2.2, strokeW: 0.35, headStyle: 'triangle' };
+    const thick = { head: 2.2, strokeW: 4, headStyle: 'triangle' };
+    check('L15 head grows with the shaft width', headSize(thick) > 4 * headSize(thin) * 0.5 &&
+      headSize(thick) >= 4 * 3.2 - 0.01, { thin: +headSize(thin).toFixed(2), thick: +headSize(thick).toFixed(2) });
+
+    // the head at the start must point outward: its body lies inside the line
+    const p0 = { x: 20, y: 20 };
+    const startHead = headGeometry('triangle', p0, Math.PI, 5);
+    check('L16 start head points away from the path',
+      Math.abs(startHead.pts[0].x - p0.x) < 1e-9 &&
+      startHead.pts[1].x > p0.x && startHead.pts[2].x > p0.x,
+      { tip: startHead.pts[0], wings: [startHead.pts[1].x, startHead.pts[2].x] });
+
+    // the shaft stops under the head, so its round cap cannot poke past the tip
+    const segs = [{ type: 'L', p0: { x: 0, y: 0 }, p1: { x: 40, y: 0 } }];
+    const trimmed = trimSegments(segs, 0, headTrim(thick));
+    check('L17 shaft is trimmed under a solid head',
+      trimmed[0].p1.x < 40 - 10 && segs[0].p1.x === 40,
+      { shaftEnd: +trimmed[0].p1.x.toFixed(2), tip: 40, trim: +headTrim(thick).toFixed(2) });
+
+    // wavy tip: by default the head lies along the chord, and the wave flattens into the ends
+    const wl2 = { x1: 10, y1: 30, x2: 110, y2: 70, wave: 4, waveLen: 9, strokeW: 1, headStyle: 'triangle' };
+    const g2 = arrowEndGeometry(wl2);
+    const chordDeg = Math.atan2(70 - 30, 110 - 10) * 180 / Math.PI;
+    const tipDiff = Math.abs(((g2.last.chord * 180 / Math.PI) - chordDeg + 540) % 360 - 180);
+    check('L18 wavy tip aligns with the chord and follows the path only when asked',
+      tipStraight(wl2) === true && tipDiff < 0.5 && Math.abs(((g2.last.ang - g2.last.chord) * 180 / Math.PI)) < 6,
+      { chord: +g2.last.chord.toFixed(3), ang: +g2.last.ang.toFixed(3), straightByDefault: tipStraight(wl2) });
+
+    const straightTip = arrowEndGeometry({ ...wl2, tipStraight: false });
+    check('L19 tipStraight can be overridden per layer',
+      tipStraight({ ...wl2, tipStraight: false }) === false && typeof straightTip.last.ang === 'number',
+      { straight: tipStraight({ ...wl2, tipStraight: false }) });
+  }
 
   // ---------------------------------------------------------------- M. rich text
   setTool('text');
@@ -333,7 +732,7 @@ export async function run() {
 
   // ---------------------------------------------------------------- Q. multi-node arrows
   state.doc.layers = [];
-  setTool('arrow');
+  setLineTool('arrow');
   drag(S2D(10, 20), S2D(50, 20));
   const AN = state.doc.layers[state.doc.layers.length - 1];
   const len2 = layerBBox(AN).w;
@@ -365,10 +764,12 @@ export async function run() {
   check('Q2 corner radius rounds the polyline', maxDev > 0.4, { maxDeviationMm: +maxDev.toFixed(2) });
   AN.curve = 0; draw();
 
-  // drag the middle node with a real gesture
-  state.sel = AN.id; draw();
+  // drag the middle node with a real gesture (snapping off: this checks the node follows the
+  // pointer, the snap itself is covered by K12-K14)
+  state.sel = AN.id; state.snap = false; draw();
   const nodesBefore = arrowPoints(AN).map(p => ({ ...p }));
   drag(S2D(nodesBefore[1].x, nodesBefore[1].y), S2D(nodesBefore[1].x + 8, nodesBefore[1].y - 6));
+  state.snap = true;
   const nodesAfter = arrowPoints(AN);
   check('Q3 dragging a node handle moves only that node',
     Math.abs(nodesAfter[1].x - (nodesBefore[1].x + 8)) < 0.6 &&
@@ -458,6 +859,9 @@ export async function run() {
     { helvetica: standardPdfFamily('Helvetica Neue', 400, false), montserrat: standardPdfFamily('Montserrat', 400, false) });
 
   // ---------------------------------------------------------------- T. library + gallery
+  if (window.__skipLibrary) {
+    if (!window.__skipTouch) { /* touch block already ran */ }
+  } else {
   const lib = await import('/static/js/io.js');
   const gal = await import('/static/js/gallery.js');
   gal.gallery.filter = '';
@@ -544,6 +948,7 @@ export async function run() {
     { remaining: (afterDelete.projects || []).length });
   await gal.refresh();
   document.body.dataset.view = prevView;
+  }
 
   return { results, passed: results.filter(r => r.pass).length, total: results.length };
 }

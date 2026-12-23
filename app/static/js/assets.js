@@ -116,9 +116,18 @@ export function vignetteCanvas(L) {
   if (!v || !v.on) return null;
   const a = getAsset(L);
   if (!a) return null;
+  // never bake a vignette from an image that isn't decoded yet: the empty result would be
+  // cached under a key that stays valid once the pixels arrive
+  if (!a.img || !a.img.complete || !a.img.naturalWidth) return null;
   const key = vigKey(L);
   const hit = vignetteCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    // a cached canvas can lose its backing store under memory pressure: reusing it would paint
+    // nothing at all, so drop it and composite again
+    const hg = hit.getContext('2d');
+    if (hg && hg.isContextLost && hg.isContextLost()) vignetteCache.delete(key);
+    else return hit;
+  }
 
   const cr = L.crop || { x: 0, y: 0, w: 1, h: 1 };
   const sx = cr.x * a.width, sy = cr.y * a.height;
@@ -130,7 +139,10 @@ export function vignetteCanvas(L) {
 
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
+  // a failed allocation leaves a zero-sized canvas; caching that would blank the layer
+  if (c.width !== W || c.height !== H) return null;
   const g = c.getContext('2d');
+  if (!g || (g.isContextLost && g.isContextLost())) return null;   // lost backing store: retry next frame, don't cache
   g.imageSmoothingQuality = 'high';
   g.drawImage(a.img, sx, sy, sw, sh, 0, 0, W, H);
 
@@ -178,7 +190,7 @@ export function vignetteCanvas(L) {
     // kept out of the alpha path on purpose: mask handles transparency, opacity is global.
   }
 
-  if (vignetteCache.size > 16) {
+  if (vignetteCache.size > 8) {
     const first = vignetteCache.keys().next().value;
     vignetteCache.delete(first);
   }

@@ -56,8 +56,10 @@ Everything lives as plain files on this Mac, so you can copy, back up or sync th
 **Save** (⌘S) writes to the library and returns you to the same entry next time; the first save
 asks for a name. **Save as…** (⇧⌘S) always makes a new entry. Nothing pops a native dialog any
 more — a save is a plain write into that folder. Between saves the document is autosaved to
-`~/Library/Application Support/FigureLab/autosave.figurelab`, so closing the tab or a crash
-loses nothing: reopening the figure offers the restored draft ahead of the last manual save.
+`~/Library/Application Support/FigureLab/autosave.figurelab` on a fixed 30-second cadence: edits
+only raise a flag, the timer writes once, and nothing is announced in the UI. Closing the tab or
+a crash loses nothing: reopening the figure offers the restored draft ahead of the last manual
+save.
 
 **Export** downloads in the browser, into your Downloads folder. The server never writes export
 files; only PNG/PDF/SVG/TIFF bytes cross the wire (TIFF is encoded server-side, then handed back).
@@ -72,6 +74,29 @@ the gallery works too.
 **Images** — native macOS "Open images…" dialog (or drag & drop, or paste). PNG, JPEG,
 TIFF, 16-bit and float rasters are converted server-side; the file's own dpi decides the
 placement size, so a 300 dpi micrograph lands at its true physical width.
+
+**Frames** — any image can sit in a frame shape: rectangle, rounded rectangle with a mm corner
+radius, pill, ellipse, circle, arch (semicircular top), hexagon, octagon or diamond. The image
+is clipped to the shape — the pixels are not repainted — and the frame stroke follows it, so a
+circle-cropped micrograph keeps its full resolution. Shapes survive SVG export as a real
+`<clipPath>`, and in PDF the clip is carried in the embedded image's alpha mask.
+
+**Deform** — *Deform* in the Image group turns the picture into a four-corner (projective) warp:
+drag any corner to keystone, skew or perspective-correct it, Enter applies, Esc cancels, *Reset
+deform* restores the rectangle. The image is remapped, never resampled into the document: PNG,
+TIFF, PDF and SVG all render the same warp, and the outline follows the quad. A warp defines the
+silhouette, so it replaces the frame shape while it is active.
+
+**Blend modes** — 16 modes per layer: normal, multiply, screen, overlay, darken, lighten,
+colour dodge/burn, hard/soft light, difference, exclusion, hue, saturation, colour and
+luminosity. They are real in the file, not just on screen: canvas compositing for PNG/TIFF,
+`mix-blend-mode` in SVG, and `/BM` in the PDF graphics state.
+
+**Rotate** — the grip above a selected layer rotates it with the mouse, and so does dragging in
+the free corner just outside any of the four handles (a rotate cursor shows both). Shift steps
+in 15°, double-clicking the grip (or ⟲ in the inspector) puts it back to 0°. The angle is typed
+in degrees too, and the on-canvas size chip shows it live while dragging. Crop, vignette and
+frame shape all rotate with the layer.
 
 **Crop** — non-destructive. `C` or the Crop button, drag a rectangle (or the eight green
 handles), Enter to apply. Numeric left/top/width/height fields in % for exact work.
@@ -91,11 +116,55 @@ Opacity 0–100 % and 12 blend modes per layer. Text and shape layers keep vecto
 a, b, c…), scale bar with physical label. Frames around images. Stroke width in pt, dash in
 mm, fills with independent on/off.
 
-**Arrows** — five head styles (solid, stealth, open, tee, dot), on the end, both ends or
-neither, any size. **Curved arrows**: the `B` tool draws a bent arrow, and any arrow or line
-can be re-bent by dragging the diamond at its midpoint or by typing a signed offset in mm
+**Lines & arrows** — one `L` tool: you always draw a line first, then the Style row turns it into
+an arrow (head at the end), a double arrow, a curved one or a wavy one — all properties of the same
+layer, so nothing is redrawn. `A`, `B` and `W` start the tool with the head / bend / wave already
+on. Five head styles (solid, stealth, open, tee, dot), on the end, both ends or
+neither, any size. Heads scale with the stroke (a 4 mm shaft gets a 12.8 mm head) so a thick line
+never flattens the tip, and the shaft stops under a solid head instead of poking through it —
+Tip size is the minimum length. **Curved arrows**: the `B` start (or Bend on any line) bows it;
+re-bend by dragging the diamond at its midpoint or by typing a signed offset in mm
 (“bend +12 mm” bows one way, −12 the other). Heads rotate with the tangent, on screen and in
 every export.
+**Wavy arrows** — Wavy in the Style row (or Wave > 0 on any line): a sine with
+amplitude and period in mm, whole cycles so the wave starts and ends exactly on the nodes. The
+wave fades into both ends (smoothstep, zero slope) so a head sits straight on the tip; **Tip
+align** switches between *Straight* (the overall direction, default for wavy lines) and *Follow
+path* (the local curve). Wave combines with bend and with multi-node paths, and exports as a
+sampled polyline (vector, not a bitmap).
+
+**Snapping** — works everywhere you place a point: moving a layer, resizing it, dragging an arrow
+node, and while drawing a new shape or arrow (both the press point and the end snap). Edges and
+centres snap to the grid, the page edges, the page centre and other layers' edges/centres (5–6 px
+pull), with pink guide lines showing what it caught; layer and page edges take priority over the
+grid. The magnet button in the top bar (or `G`) turns snapping on and off; Alt during a drag ignores
+snapping for that gesture, and Shift keeps its own job (constrain angle / ratio).
+
+**On a phone or tablet** — open `http://<host>:8770/` in the phone browser (same network) and add it
+to the home screen if you want it full-screen: there is a web app manifest, a theme colour and safe
+area handling, so it launches without browser chrome and nothing sits under the notch or the swipe
+bar. The editor adapts instead of hiding features: the tool rail becomes a
+scrolling strip along the bottom, the layer/properties panel is a drawer opened by the floating ☰
+button (it shows the selected layer's name), and the top bar wraps. Touch input is first-class: one
+finger selects, moves and resizes (grab targets grow to a fingertip), two fingers pinch to zoom and
+pan around the point between them, and the rotate grip, nodes, crop and warp handles all work with a
+finger. The gallery becomes a single-column list. Everything the desktop does — snapping, grid,
+patterns, exports — is available.
+
+**Grid** — a millimetre grid on the page (minor lines every step, stronger every fifth, default
+5 mm), shown with the grid button (`⇧G`) and configured when nothing is selected: Show grid,
+Snap to grid, Grid step. Hiding the grid stops grid snapping too; the grid is a screen aid only and
+is never exported.
+
+**Figure line size** — one weight for the whole figure: Page panel → *Line size* (pt). It is the
+width every new line and shape starts with, and **Apply to all shapes** stamps it on every stroked
+layer at once (undoable). Per-layer Width still overrides it for a single shape.
+
+**Stroke patterns** — every line, arrow, rectangle, ellipse and image frame has a Pattern in the
+inspector: Solid, Dotted, Dashed or Dash-dot. Dash sets one dash length in mm (0 sizes the pattern
+from the stroke width, so a 2 pt line gets proportionally longer dashes); dotted strokes are round
+dots spaced about two dot diameters apart. Patterns stay vector in the exports — `stroke-dasharray`
+in SVG, a dash array plus round caps in PDF — and arrow heads stay solid.
 
 **Multi-node arrows** — an arrow is a list of nodes, not a segment: double-click anywhere on
 a line, click a `+` handle at a segment midpoint, or use `+ Node` / `+ Mid` in the inspector

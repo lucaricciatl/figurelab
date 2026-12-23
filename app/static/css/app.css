@@ -24,6 +24,10 @@ html, body {
   font: 12px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  /* phones: fill the real viewport (URL bar collapsing) and never rubber-band the page */
+  height: 100dvh;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -57,6 +61,8 @@ svg { width: 18px; height: 18px; }
 .btn.accent { background: var(--accent2); border-color: #5aa2ff; color: #fff; font-weight: 600; }
 .btn.accent:hover { background: #3d8dfa; }
 .btn:disabled { opacity: .4; cursor: default; }
+.btn.on { background: #23324a; border-color: #3c5c8d; color: #cfe2ff; }
+.btn.icon svg { display: block; margin: 0 auto; }
 
 input.num {
   width: 54px; background: #0f1114; border: 1px solid var(--line2); border-radius: 5px;
@@ -94,13 +100,6 @@ main {
 #stage { position: relative; overflow: hidden; background: #101216; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #stage.panning { cursor: grabbing; }
-#emptyState {
-  position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
-  pointer-events: none; color: var(--fg3); gap: 6px;
-}
-#emptyState .esTitle { font-size: 17px; color: var(--fg2); font-weight: 500; }
-#emptyState .esSub { font-size: 12px; }
-#emptyState b { color: var(--fg2); }
 #dropOverlay {
   position: absolute; inset: 14px; border: 2px dashed #4c9aff; border-radius: 10px;
   background: rgba(76, 154, 255, .08); display: none; place-items: center;
@@ -372,3 +371,112 @@ body[data-view="gallery"] #galleryView { display: flex; }
 .btn.accent.dangerBtn { background: #c0392b; border-color: #e05a4a; }
 .btn.accent.dangerBtn:hover { background: #d44535; }
 .cftext { color: var(--fg2); font-size: 12px; line-height: 1.55; margin: 0 0 4px; }
+
+/* ================================================================ phones & tablets
+   One column: the tool rail becomes a scrolling bottom bar, the side panel a drawer, and the
+   top bar wraps. Everything keeps its function — nothing is hidden behind a different screen. */
+.fab, .sideback, .sideclose { display: none; }
+
+@media (max-width: 860px) {
+  body {
+    display: flex; flex-direction: column;
+    /* notch / home-bar safe areas, so the tool strip is never under the swipe bar */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  #tools { padding-bottom: max(0px, env(safe-area-inset-bottom)); height: calc(56px + env(safe-area-inset-bottom)); }
+  #stage { inset: 0 0 calc(56px + env(safe-area-inset-bottom)) 0; }
+  #side { padding-bottom: env(safe-area-inset-bottom); }
+  .fab { bottom: calc(70px + env(safe-area-inset-bottom)); }
+  body[data-view="gallery"] #galleryView { position: fixed; }
+
+  /* top bar: wraps into as many rows as it needs */
+  #topbar { flex: none; flex-wrap: wrap; height: auto; row-gap: 5px; padding: 6px 8px; gap: 6px; }
+  #topbar .group { flex-wrap: wrap; row-gap: 5px; }
+  #topbar .pagegroup { display: none; }          /* page size lives in the Page panel */
+  #topbar .titleinput { width: 42vw; min-width: 110px; }
+  #topbar .btn { padding: 7px 11px; }            /* finger-sized controls */
+
+  main { flex: 1; min-height: 0; display: block; position: relative; }
+
+  /* tools: a horizontal strip along the bottom, scrollable */
+  #tools {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 56px; width: auto;
+    flex-direction: row; align-items: center; padding: 0 6px; gap: 1px;
+    border-right: 0; border-top: 1px solid var(--line); background: var(--bg2);
+    overflow-x: auto; overflow-y: hidden; z-index: 15;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  #tools::-webkit-scrollbar { display: none; }
+  #tools .tool { width: 42px; height: 42px; flex: none; }
+  #tools .tool svg { width: 22px; height: 22px; }
+  #tools .sep { width: 1px; height: 26px; margin: 0 4px; flex: none; }
+  #tools .spacer { flex: none; }
+
+  #stage { position: absolute; inset: 0 0 56px 0; }
+  #statusbar { display: none; }
+
+  /* side panel: a drawer over the canvas */
+  #side {
+    position: fixed; top: 0; right: 0; bottom: 0; left: auto;
+    width: min(94vw, 360px); transform: translateX(103%);
+    transition: transform .22s ease; z-index: 60;
+    box-shadow: -18px 0 44px rgba(0, 0, 0, .5);
+  }
+  #side.open { transform: none; }
+  .sideback.show { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 55; }
+  .sideclose {
+    display: grid; place-items: center; position: absolute; top: 5px; right: 6px;
+    width: 30px; height: 30px; border-radius: 8px; z-index: 2;
+    background: var(--bg3); border: 1px solid var(--line2); color: var(--fg2); font-size: 13px;
+  }
+  #side .phead { padding-right: 42px; }
+
+  /* floating button that opens the drawer, with the current selection on it */
+  .fab {
+    display: flex; align-items: center; gap: 6px; position: absolute;
+    right: 12px; bottom: 14px; height: 44px; min-width: 44px; padding: 0 14px;
+    border-radius: 22px; z-index: 20;
+    background: var(--accent2); border: 1px solid #5aa2ff; color: #fff;
+    font-size: 15px; box-shadow: 0 8px 22px rgba(0, 0, 0, .45);
+  }
+  .fab em { font-size: 11.5px; font-style: normal; font-weight: 600; max-width: 26vw;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* dialogs */
+  .modal { width: min(94vw, 520px) !important; max-height: 88vh; overflow-y: auto; }
+  .modal.wide, #helpModal { width: min(96vw, 660px) !important; }
+
+  /* gallery */
+  #galHead { flex-wrap: wrap; height: auto; padding: 9px 12px; gap: 8px; }
+  #galHead .galTools { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .galSearch { width: 100%; }
+  #galBody { padding: 12px; }
+  .galgrid { grid-template-columns: 1fr; gap: 10px; }
+  .gcard .gthumb { height: 132px; }
+}
+
+/* a finger needs the page itself not to scroll or select */
+body { -webkit-touch-callout: none; }
+#cv { -webkit-user-select: none; user-select: none; }
+
+/* very narrow: keep the header to two rows so the canvas keeps most of the screen */
+@media (max-width: 560px) {
+  #topbar { gap: 4px; row-gap: 4px; padding: 6px; }
+  #topbar .btn { padding: 6px 9px; font-size: 12px; }
+  #btnSaveAs, #btnIcons, #btnHelp, #zoomLabel, #buildTag, #topbar .brand .mark { display: none; }
+  #topbar .titleinput { width: 46vw; }
+  .brand .tag { display: none; }
+}
+
+/* ---------------------------------------------------------------- stale copy notice */
+.updatebar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 90;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px 8px 14px; border-radius: 10px; font-size: 12.5px;
+  background: #23324a; border: 1px solid #3c5c8d; color: #cfe2ff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+}
+.updatebar.hidden { display: none; }
+@media (max-width: 860px) {
+  .updatebar { bottom: calc(66px + env(safe-area-inset-bottom)); width: max-content; max-width: 92vw; }
+}

@@ -1,8 +1,10 @@
 // FIGURE EXPORT: raster PNG at a chosen dpi, or SVG with real vector overlays.
-import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl, arrowSegments, effWeight } from './model.js';
+import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl, arrowSegments, effWeight, arrowEndGeometry, tipStraight, dashArray } from './model.js';
 import { fontStack } from './fonts.js';
-import { renderToCanvas, renderLayerRaster, syncTextMetrics, headGeometry, segTangent } from './render.js';
+import { renderToCanvas, renderLayerRaster, syncTextMetrics, headGeometry, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
 import { getAsset } from './assets.js';
+import { shiftCmds, pathD } from './frame.js';
+import { isWarped } from './warp.js';
 import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
 import { richToSVG } from './richtext.js';
 import { buildPDF } from './pdf.js';
@@ -29,7 +31,7 @@ function imageHref(L, dpi) {
   const c = L.crop || { x: 0, y: 0, w: 1, h: 1 };
   const cropFull = c.x === 0 && c.y === 0 && c.w === 1 && c.h === 1;
   const noVig = !(L.vignette && L.vignette.on);
-  if (cropFull && noVig) return a.dataUrl;
+  if (cropFull && noVig && !isWarped(L)) return a.dataUrl;
   const raster = renderLayerRaster(L, dpi);
   return raster.toDataURL('image/png');
 }
@@ -130,8 +132,15 @@ function svgScaleBar(L) {
   return `<g${rotAttr(L, c.x, c.y)}>${g.join('')}</g>`;
 }
 
+function dashAttr(L) {
+  const arr = dashArray(L);
+  if (!arr.length) return '';
+  const cap = arr[0] <= 0.1 ? ' stroke-linecap="round"' : '';
+  return ` stroke-dasharray="${arr.map(fmt).join(' ')}"${cap}`;
+}
+
 function svgHead(L, p, ang) {
-  const s = Math.max(0.4, L.head || 2.2);
+  const s = headSize(L);
   const g = headGeometry(L.headStyle || 'triangle', p, ang, s);
   const col = L.stroke;
   const sw = fmt(L.strokeW);
@@ -155,17 +164,30 @@ function layerToSVG(L, dpi) {
       const href = imageHref(L, dpi);
       if (!href) return '';
       const c = layerCenter(L);
-      inner = `<image x="${fmt(L.x)}" y="${fmt(L.y)}" width="${fmt(L.w)}" height="${fmt(L.h)}" ` +
-        `preserveAspectRatio="none"${rotAttr(L, c.x, c.y)} href="${href}"/>`;
-      if (L.border && L.border.on) {
-        inner += `<rect x="${fmt(L.x)}" y="${fmt(L.y)}" width="${fmt(L.w)}" height="${fmt(L.h)}" ` +
-          `fill="none" stroke="${L.border.color || '#111'}" stroke-width="${fmt(L.border.w ?? 0.3)}"${rotAttr(L, c.x, c.y)}/>`;
+      const { shape, cmds } = layerFrameCmds(L);
+      const warped = isWarped(L);
+      const box = layerRasterBox(L);
+      const outline = shiftCmds(cmds, L.x, L.y);
+      const d = pathD(outline);
+      const clipId = `fc-${L.id}`;
+      inner = '';
+      // a warped layer is embedded as a raster that already carries its quad outline
+      if (shape !== 'rect' && !warped) {
+        inner += `<clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><path d="${d}"/></clipPath>`;
+      }
+      inner += `<image x="${fmt(L.x + box.x)}" y="${fmt(L.y + box.y)}" ` +
+        `width="${fmt(box.w)}" height="${fmt(box.h)}" ` +
+        `preserveAspectRatio="none"${rotAttr(L, c.x, c.y)}` +
+        (shape !== 'rect' && !warped ? ` clip-path="url(#${clipId})"` : '') + ` href="${href}"/>`;
+      if (L.border && L.border.on && !warped) {
+        inner += `<path d="${d}" fill="none" stroke="${L.border.color || '#111'}" ` +
+          `stroke-width="${fmt(L.border.w ?? 0.3)}"${dashAttr({ strokeW: L.border.w ?? 0.3, dash: L.border.dash, dashStyle: L.border.dashStyle })}${rotAttr(L, c.x, c.y)}/>`;
       }
       return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
     }
     case 'rect': {
       const c = layerCenter(L);
-      const dash = L.dash > 0 ? ` stroke-dasharray="${fmt(L.dash)} ${fmt(L.dash * 0.8)}"` : '';
+      const dash = dashAttr(L);
       inner = `<rect x="${fmt(L.x)}" y="${fmt(L.y)}" width="${fmt(L.w)}" height="${fmt(L.h)}"` +
         (L.radius ? ` rx="${fmt(L.radius)}"` : '') +
         ` fill="${L.fillOn ? L.fill : 'none'}" stroke="${L.strokeOn ? L.stroke : 'none'}"` +
@@ -174,15 +196,31 @@ function layerToSVG(L, dpi) {
     }
     case 'ellipse': {
       const c = layerCenter(L);
-      const dash = L.dash > 0 ? ` stroke-dasharray="${fmt(L.dash)} ${fmt(L.dash * 0.8)}"` : '';
+      const dash = dashAttr(L);
       inner = `<ellipse cx="${fmt(c.x)}" cy="${fmt(c.y)}" rx="${fmt(L.w / 2)}" ry="${fmt(L.h / 2)}"` +
         ` fill="${L.fillOn ? L.fill : 'none'}" stroke="${L.strokeOn ? L.stroke : 'none'}"` +
         ` stroke-width="${fmt(L.strokeW)}"${dash}${rotAttr(L, c.x, c.y)}/>`;
       return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
     }
     case 'line': case 'arrow': {
-      const dash = L.dash > 0 ? ` stroke-dasharray="${fmt(L.dash)} ${fmt(L.dash * 0.8)}"` : '';
-      const segs = arrowSegments(L);
+      const dash = dashAttr(L);
+      const wavy = Math.abs(L.wave || 0) > 0.01;
+      const hasEnd = L.arrow === 'end' || L.arrow === 'both';
+      const hasStart = L.arrow === 'start' || L.arrow === 'both';
+      const trim = headTrim(L);
+      if (wavy) {
+        const g = arrowEndGeometry(L);
+        const pts = trimPolyline(g.pts, hasStart ? trim : 0, hasEnd ? trim : 0);
+        const straight = tipStraight(L);
+        const d = `M ${pts.map(p => `${fmt(p.x)} ${fmt(p.y)}`).join(' L ')}`;
+        inner = `<path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}" ` +
+          `stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
+        if (hasEnd) inner += svgHead(L, g.last.p, straight ? g.last.chord : g.last.ang);
+        if (hasStart) inner += svgHead(L, g.first.p, straight ? g.first.chord : g.first.ang);
+        return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
+      }
+      const full = arrowSegments(L);
+      const segs = trimSegments(full, hasStart ? trim : 0, hasEnd ? trim : 0);
       let d = `M ${fmt(segs[0].p0.x)} ${fmt(segs[0].p0.y)}`;
       for (const s of segs) {
         d += s.type === 'Q'
@@ -190,9 +228,11 @@ function layerToSVG(L, dpi) {
           : ` L ${fmt(s.p1.x)} ${fmt(s.p1.y)}`;
       }
       inner = `<path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`;
-      const first = segs[0], last = segs[segs.length - 1];
-      if (L.arrow === 'end' || L.arrow === 'both') inner += svgHead(L, last.p1, segTangent(last, 'end'));
-      if (L.arrow === 'start' || L.arrow === 'both') inner += svgHead(L, first.p0, segTangent(first, 'start'));
+      const first = full[0], last = full[full.length - 1];
+      const chord = Math.atan2(last.p1.y - first.p0.y, last.p1.x - first.p0.x);
+      const straight = tipStraight(L);
+      if (hasEnd) inner += svgHead(L, last.p1, straight ? chord : segTangent(last, 'end'));
+      if (hasStart) inner += svgHead(L, first.p0, straight ? chord + Math.PI : segTangent(first, 'start') + Math.PI);
       return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
     }
     case 'text': return `<g${opacityAttr(L)}${blendAttr(L)}>${svgText(L)}</g>`;

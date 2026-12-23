@@ -1,13 +1,15 @@
 // Boot, routing (gallery <-> editor), toolbar wiring, keyboard, drag & drop.
 import {
   state, newDoc, uid, on, emit, pushUndo, undo, redo, serializeDoc, selLayer,
-  removeLayer, duplicateLayer, select, changed, toast, flushAutosave,
+  removeLayer, duplicateLayer, select, changed, toast, flushAutosave, startAutosave, hasPendingAutosave,
+  gridCfg,
 } from './model.js';
 import { registerAsset, assetFromFile, placementSize, thumbUrl } from './assets.js';
 import { draw, canvasState, scalePxPerMm, docToScreen, renderToCanvas } from './render.js';
 import * as R from './render.js';
 import {
   attachCanvas, fitPage, setZoom, zoomBy, setTool, enterCrop, applyCrop, cancelCrop,
+  enterWarp, applyWarp, cancelWarp, setLineTool,
   nudge, alignSelection, placeImageAsset, setSpace, updateCursor,
 } from './interact.js';
 import { renderInspector, renderLayers, wireLayerPanel, refreshLive } from './inspector.js';
@@ -18,7 +20,7 @@ import { showModal, hideModal, modalOpen, askTitle, askConfirm } from './modal.j
 import { gallery, wireGallery, showGallery, refresh as refreshGallery, setGalleryNav } from './gallery.js';
 import * as io from './io.js';
 
-const BUILD = '0.2.0';
+const BUILD = '0.4.2';
 const $ = s => document.querySelector(s);
 
 const ui = {
@@ -42,6 +44,7 @@ async function boot() {
   wireSymbols();
   wireGallery();
   wireEvents();
+  syncGridButton();
 
   setGalleryNav({
     newProject: () => go('#/new'),
@@ -59,22 +62,42 @@ async function boot() {
   new ResizeObserver(() => { draw(); }).observe($('#stage'));
   window.addEventListener('resize', () => draw());
   window.addEventListener('hashchange', () => { route(); });
+
+  // closing or reloading the tab mid-interval must not lose the last edits. A normal fetch on
+  // `hidden` covers tab switches and most closes (beacons are capped at 64 KB, so a figure with
+  // embedded images is too big for one).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && hasPendingAutosave()) flushAutosave();
+  });
+  window.addEventListener('pagehide', () => {
+    if (!state.doc || !hasPendingAutosave()) return;
+    try {
+      const body = JSON.stringify({ doc: serializeDoc() });
+      if (navigator.sendBeacon && navigator.sendBeacon('/api/autosave', new Blob([body], { type: 'application/json' }))) return;
+    } catch (_) { /* nothing to save */ }
+  });
   document.addEventListener('keydown', onKeyDown, true);
 
   await route();
 
+  // silent crash-draft every 30 s; never announced in the UI
+  startAutosave();
+
   // expose for verification / console use
   window.__FL = {
     state, ui, draw, fitPage, setZoom, setTool, enterCrop, applyCrop, cancelCrop,
+    enterWarp, applyWarp, cancelWarp,
     renderToCanvas, buildSVG, exportFigure, serializeDoc, renderInspector, renderLayers,
     placeImageAsset, openImagePaths, loadBlob, saveProject, saveAs, route, gallery,
     refreshGallery, showGallery, makeThumb, scalePxPerMm, docToScreen, select,
     registerAsset, updateZoomLabel, setSaveState, fonts: fontLib, io,
+    checkBuild: () => (window.__checkBuild ? window.__checkBuild() : Promise.resolve(false)),
   };
   document.body.dataset.ready = '1';
 }
 
 function go(hash) {
+  setSide(false);
   if (location.hash === hash) route();
   else location.hash = hash;
 }
@@ -117,6 +140,7 @@ async function startBlank() {
   state.dirty = true;
   state.sel = null;
   state.cropEdit = null;
+  state.warpEdit = null;
   state.guides = [];
   state.loadedId = null;
   $('#pageW').value = state.doc.widthMm;
@@ -165,6 +189,7 @@ async function loadBlob(blob, opts = {}) {
   state.path = blob.path || null;
   state.sel = null;
   state.cropEdit = null;
+  state.warpEdit = null;
   state.guides = [];
   $('#pageW').value = state.doc.widthMm;
   $('#pageH').value = state.doc.heightMm;
@@ -194,6 +219,10 @@ function wireTopbar() {
   $('#btnZoomIn').addEventListener('click', () => { zoomBy(1.25); updateZoomLabel(); });
   $('#btnZoomOut').addEventListener('click', () => { zoomBy(1 / 1.25); updateZoomLabel(); });
   $('#btnZoomFit').addEventListener('click', () => { fitPage(); updateZoomLabel(); });
+  $('#btnSnap').addEventListener('click', () => toggleSnap());
+  $('#btnGrid').addEventListener('click', () => toggleGrid());
+  wireSideDrawer();
+  watchBuild();
   $('#btnExport').addEventListener('click', openExportModal);
   $('#btnHelp').addEventListener('click', () => showModal('helpModal'));
   $('#btnSymbols').addEventListener('click', openSymbols);
@@ -242,11 +271,89 @@ function wireTopbar() {
 
 function afterHistory() { renderLayers(); renderInspector(); draw(); updateZoomLabel(); }
 
+function toggleSnap() {
+  state.snap = !state.snap;
+  const b = $('#btnSnap');
+  if (b) {
+    b.classList.toggle('on', state.snap);
+    b.setAttribute('aria-pressed', String(state.snap));
+  }
+  toast(state.snap ? 'Snapping on' : 'Snapping off');
+  return state.snap;
+}
+
+function syncGridButton() {
+  const b = $('#btnGrid');
+  if (!b) return;
+  const on = gridCfg().on;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
+}
+
+function toggleGrid() {
+  const g = gridCfg();
+  g.on = !g.on;
+  syncGridButton();
+  emit('page');
+  draw();
+  toast(g.on ? 'Grid on' : 'Grid off');
+  return g.on;
+}
+
+// ------------------------------------------------------------------ phone drawer
+// On narrow screens the layer/properties panel slides in over the canvas; on a desktop these
+// classes are harmless (the drawer CSS only exists inside the media query).
+function setSide(open) {
+  const side = $('#side');
+  if (!side) return;
+  side.classList.toggle('open', !!open);
+  const back = $('#sideBack');
+  if (back) back.classList.toggle('show', !!open);
+}
+
+function sideOpen() {
+  const side = $('#side');
+  return !!(side && side.classList.contains('open'));
+}
+
+function wireSideDrawer() {
+  const fab = $('#btnSide');
+  if (fab) fab.addEventListener('click', () => setSide(!sideOpen()));
+  const close = $('#btnSideClose');
+  if (close) close.addEventListener('click', () => setSide(false));
+  const back = $('#sideBack');
+  if (back) back.addEventListener('click', () => setSide(false));
+}
+
+// ------------------------------------------------------------------ version watchdog
+// A tab left open keeps its own build; when the server has a newer one, offer a reload instead of
+// letting the user work against stale JS (the cause of more than one "it does not work" report).
+function watchBuild() {
+  const bar = $('#updateBar');
+  const reload = $('#btnReloadNow');
+  if (reload) reload.addEventListener('click', () => location.reload());
+  const check = async () => {
+    const hp = await io.health();
+    const stale = !!(hp && hp.build && hp.build !== BUILD);
+    if (bar) bar.classList.toggle('hidden', !stale);
+    return stale;
+  };
+  window.__checkBuild = check;
+  setInterval(check, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+}
+
 function wireTools() {
   document.querySelectorAll('#tools .tool[data-tool]').forEach(b => {
     b.addEventListener('click', () => {
       const t = b.dataset.tool;
       if (t === 'crop') { enterCrop(); return; }
+      if (t === 'line') {
+        setLineTool('plain');
+        document.querySelectorAll('#tools .tool').forEach(x => x.classList.toggle('active', x === b));
+        renderInspector();
+        return;
+      }
       setTool(t);
       document.querySelectorAll('#tools .tool').forEach(x => x.classList.toggle('active', x === b));
       renderInspector();
@@ -259,7 +366,13 @@ function markTool(t) {
 }
 
 function wireEvents() {
-  on('selection', () => { renderInspector(); if (state.sel) markTool(state.cropEdit ? 'crop' : state.tool); });
+  on('selection', () => {
+    renderInspector();
+    if (state.sel) markTool(state.cropEdit ? 'crop' : state.tool);
+    const sel = state.doc.layers.find(l => l.id === state.sel);
+    const fab = $('#fabSel');
+    if (fab) fab.textContent = sel ? (sel.name || '') : '';
+  });
   on('layers', () => { renderLayers(); });
   on('props-live', () => refreshLive());
   on('tool', () => markTool(state.cropEdit ? 'crop' : state.tool));
@@ -272,7 +385,7 @@ function wireEvents() {
   on('toast', m => { const e = $('#statMsg'); if (e) e.textContent = m || ''; });
   on('change', () => { updateSelStatus(); if (state.dirty) setSaveState('unsaved'); });
   on('selection', () => updateSelStatus());
-  on('doc', () => { renderLayers(); renderInspector(); updateSelStatus(); });
+  on('doc', () => { renderLayers(); renderInspector(); updateSelStatus(); syncGridButton(); });
   on('page', () => { $('#pageW').value = state.doc.widthMm; $('#pageH').value = state.doc.heightMm; });
 
   window.addEventListener('keyup', e => { if (e.code === 'Space') { setSpace(false); e.preventDefault(); } });
@@ -351,6 +464,7 @@ function onKeyDown(e) {
   const inGallery = document.body.dataset.view === 'gallery';
 
   if (e.key === 'Escape' && modalOpen()) { e.preventDefault(); hideModal(); return; }
+  if (e.key === 'Escape' && sideOpen()) { setSide(false); return; }
 
   if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); go('#/new'); return; }
   if (mod && e.key.toLowerCase() === 's') {
@@ -385,18 +499,24 @@ function onKeyDown(e) {
   }
   if (mod) return;
   const k = e.key.toLowerCase();
-  const toolMap = { v: 'select', h: 'hand', r: 'rect', e: 'ellipse', l: 'line', a: 'arrow', b: 'arrowcurve', t: 'text', p: 'label', s: 'scalebar' };
+  const toolMap = { v: 'select', h: 'hand', r: 'rect', e: 'ellipse', t: 'text', p: 'label', s: 'scalebar' };
   if (toolMap[k]) { setTool(toolMap[k]); markTool(toolMap[k]); renderInspector(); return; }
+  // one line tool; L/A/B/W pick the look it starts with
+  const linePresets = { l: 'plain', a: 'arrow', b: 'curve', w: 'wave' };
+  if (linePresets[k]) { setLineTool(linePresets[k]); markTool('line'); renderInspector(); return; }
   if (k === 'c') { enterCrop(); return; }
+  if (k === 'g') { if (e.shiftKey) toggleGrid(); else toggleSnap(); return; }
   if (k === '0') { fitPage(); updateZoomLabel(); return; }
   if (k === '+' || k === '=') { zoomBy(1.25); updateZoomLabel(); return; }
   if (k === '-') { zoomBy(1 / 1.25); updateZoomLabel(); return; }
   if (k === '?' || (k === '/' && e.shiftKey)) { showModal('helpModal'); return; }
   if (k === 'escape') {
-    if (state.cropEdit) { cancelCrop(); renderInspector(); }
+    if (state.warpEdit) { cancelWarp(); renderInspector(); }
+    else if (state.cropEdit) { cancelCrop(); renderInspector(); }
     else { select(null); renderLayers(); renderInspector(); draw(); }
     return;
   }
+  if (e.key === 'Enter' && state.warpEdit) { applyWarp(); renderInspector(); return; }
   if (e.key === 'Enter' && state.cropEdit) { applyCrop(); renderInspector(); return; }
   if ((e.key === 'Backspace' || e.key === 'Delete') && state.sel) {
     e.preventDefault();

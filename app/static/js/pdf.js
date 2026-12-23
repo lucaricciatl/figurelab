@@ -2,9 +2,11 @@
 // embedded raster images. No dependencies. Text stays vector when it only uses Latin-1 plus
 // Greek (Greek goes through the built-in Symbol font); any other glyph falls back to a
 // 600-dpi raster of that layer, so nothing is silently dropped.
-import { state, PT_TO_MM, arrowSegments, effWeight } from './model.js';
+import { state, PT_TO_MM, arrowSegments, effWeight, arrowEndGeometry, tipStraight, dashArray } from './model.js';
 import { layoutRich, SCRIPT } from './richtext.js';
-import { headGeometry, rasterLayerToCanvas, segTangent } from './render.js';
+import { headGeometry, rasterLayerToCanvas, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
+import { shiftCmds } from './frame.js';
+import { isWarped } from './warp.js';
 import { standardPdfFamily } from './fonts.js';
 
 const K = 72 / 25.4;                 // mm -> pt
@@ -85,6 +87,14 @@ function fontRuns(str, baseFont) {
   return runs;
 }
 
+// CSS/canvas blend name → PDF /BM name
+const BM = {
+  normal: 'Normal', multiply: 'Multiply', screen: 'Screen', overlay: 'Overlay',
+  darken: 'Darken', lighten: 'Lighten', 'color-dodge': 'ColorDodge', 'color-burn': 'ColorBurn',
+  'hard-light': 'HardLight', 'soft-light': 'SoftLight', difference: 'Difference',
+  exclusion: 'Exclusion', hue: 'Hue', saturation: 'Saturation', color: 'Color', luminosity: 'Luminosity',
+};
+
 function hexToRgb(c) {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c || '#000'));
   if (!m) return { r: 0, g: 0, b: 0 };
@@ -158,17 +168,31 @@ class Pdf {
 
 // ---------------------------------------------------------------- page
 class Page {
-  constructor(w, h) { this.w = w; this.h = h; this.ops = []; this._gs = new Set(); }
+  constructor(w, h) { this.w = w; this.h = h; this.ops = []; this._gs = new Map(); }
   raw(s) { this.ops.push(s); }
   X(x) { return pt(x); }
   Y(y) { return pt(this.h - y); }
   save() { this.raw('q'); }
   restore() { this.raw('Q'); }
   col(c) { const { r, g, b } = hexToRgb(c); return `${num(r / 255)} ${num(g / 255)} ${num(b / 255)}`; }
-  gs(alpha) { const k = Math.max(1, Math.round(alpha * 100)); this._gs.add(k); return k; }
+
+  // Transparency and blend live in one ExtGState per (alpha, blend) pair.
+  gs(alpha, blend) {
+    const k = Math.max(1, Math.round(alpha * 100));
+    const bm = blend && blend !== 'normal' ? BM[blend] : null;
+    const key = bm ? `${k}_${bm}` : String(k);
+    this._gs.set(key, { k, bm });
+    return key;
+  }
+  applyGs(alpha = 1, blend = null) {
+    if (alpha < 1 || (blend && blend !== 'normal')) this.raw(`/GS${this.gs(alpha, blend)} gs`);
+  }
 
   paint({ fill, stroke, lw = 0, dash = 0 }) {
-    this.raw(dash > 0 ? `[${num(pt(dash))} ${num(pt(dash * 0.8))}] 0 d` : '[] 0 d');
+    const arr = Array.isArray(dash) ? dash : (dash > 0 ? [dash, dash * 0.8] : []);
+    this.raw(arr.length ? `[${arr.map(v => num(pt(v))).join(' ')}] 0 d` : '[] 0 d');
+    // a dot is a zero-length dash: round caps make it a disc, as on the canvas
+    this.raw(arr.some(v => v <= 0.2) ? '1 J' : '0 J');
     if (fill && stroke) {
       this.raw(`${this.col(fill)} rg ${this.col(stroke)} RG ${num(pt(lw))} w B`);
     } else if (fill) {
@@ -178,9 +202,9 @@ class Page {
     }
   }
 
-  rect(x, y, w, h, { fill = null, stroke = null, lw = 0, dash = 0, radius = 0, alpha = 1 } = {}) {
+  rect(x, y, w, h, { fill = null, stroke = null, lw = 0, dash = 0, radius = 0, alpha = 1, blend = null } = {}) {
     this.save();
-    if (alpha < 1) this.raw(`/GS${this.gs(alpha)} gs`);
+    this.applyGs(alpha, blend);
     const X = this.X(x), Y = this.Y(y + h), W = pt(w), H = pt(h);
     const r = Math.min(radius || 0, Math.min(w, h) / 2) * K;
     if (r > 0.2) {
@@ -201,9 +225,9 @@ class Page {
     this.restore();
   }
 
-  ellipse(cx, cy, rx, ry, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1 } = {}) {
+  ellipse(cx, cy, rx, ry, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1, blend = null } = {}) {
     this.save();
-    if (alpha < 1) this.raw(`/GS${this.gs(alpha)} gs`);
+    this.applyGs(alpha, blend);
     const X = this.X(cx), Y = this.Y(cy), RX = pt(rx), RY = pt(ry);
     const kx = 0.5523 * RX, ky = 0.5523 * RY;
     this.raw(`${num(X + RX)} ${num(Y)} m`);
@@ -216,9 +240,9 @@ class Page {
   }
 
   // points in mm; optional single quadratic control point
-  path(points, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1, close = false, ctrl = null } = {}) {
+  path(points, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1, blend = null, close = false, ctrl = null } = {}) {
     this.save();
-    if (alpha < 1) this.raw(`/GS${this.gs(alpha)} gs`);
+    this.applyGs(alpha, blend);
     const X = p => this.X(p.x), Y = p => this.Y(p.y);
     this.raw(`${num(X(points[0]))} ${num(Y(points[0]))} m`);
     if (ctrl) {
@@ -234,9 +258,9 @@ class Page {
     this.restore();
   }
 
-  text(x, y, str, { font, sizeMm, color, alpha = 1, strokeColor = null, strokeW = 0 }) {
+  text(x, y, str, { font, sizeMm, color, alpha = 1, blend = null, strokeColor = null, strokeW = 0 }) {
     this.save();
-    if (alpha < 1) this.raw(`/GS${this.gs(alpha)} gs`);
+    this.applyGs(alpha, blend);
     const mode = strokeColor ? `2 Tr ${this.col(strokeColor)} RG ${num(pt(strokeW || 0.2))} w` : '0 Tr';
     this.raw(`BT 1 0 0 1 ${num(this.X(x))} ${num(this.Y(y))} Tm ` +
       `/${font} ${num(pt(sizeMm))} Tf ${this.col(color)} rg ${mode} (${pdfString(str)}) Tj ET`);
@@ -244,9 +268,9 @@ class Page {
   }
 
   // path from a segment list (L / Q), used by multi-node arrows
-  segments(segs, { stroke = null, lw = 0, dash = 0, alpha = 1 } = {}) {
+  segments(segs, { stroke = null, lw = 0, dash = 0, alpha = 1, blend = null } = {}) {
     this.save();
-    if (alpha < 1) this.raw(`/GS${this.gs(alpha)} gs`);
+    this.applyGs(alpha, blend);
     const X = p => this.X(p.x), Y = p => this.Y(p.y);
     this.raw(`${num(X(segs[0].p0))} ${num(Y(segs[0].p0))} m`);
     for (const s of segs) {
@@ -262,11 +286,38 @@ class Page {
     this.restore();
   }
 
-  image(name, w, h, cx, cy, rot, alpha = 1) {
+  // A closed outline built from frame commands (M / L / C / Z) in mm page coordinates.
+  // `rot` rotates about (cx, cy) with the same matrix Page.image uses, so a frame and the
+  // raster image inside it stay aligned.
+  cmdsPath(cmds, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1, blend = null, rot = 0, cx = 0, cy = 0 } = {}) {
+    this.save();
+    this.applyGs(alpha, blend);
+    if (rot) {
+      const a = -rot * Math.PI / 180;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      const X = this.X(cx), Y = this.Y(cy);
+      this.raw(`1 0 0 1 ${num(X)} ${num(Y)} cm`);
+      this.raw(`${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} 0 0 cm`);
+      this.raw(`1 0 0 1 ${num(-X)} ${num(-Y)} cm`);
+    }
+    for (const c of cmds) {
+      if (c.t === 'M') this.raw(`${num(this.X(c.x))} ${num(this.Y(c.y))} m`);
+      else if (c.t === 'L') this.raw(`${num(this.X(c.x))} ${num(this.Y(c.y))} l`);
+      else if (c.t === 'C') {
+        this.raw(`${num(this.X(c.x1))} ${num(this.Y(c.y1))} ` +
+          `${num(this.X(c.x2))} ${num(this.Y(c.y2))} ` +
+          `${num(this.X(c.x))} ${num(this.Y(c.y))} c`);
+      } else if (c.t === 'Z') this.raw('h');
+    }
+    this.paint({ fill, stroke, lw, dash });
+    this.restore();
+  }
+
+  image(name, w, h, cx, cy, rot, alpha = 1, blend = null) {
     const a = -(rot || 0) * Math.PI / 180;
     const cos = Math.cos(a), sin = Math.sin(a);
     this.save();
-    if (alpha < 1) this.raw(`/GS${this.gs(alpha)} gs`);
+    this.applyGs(alpha, blend);
     this.raw(`${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} ${num(pt(cx))} ${num(pt(this.h - cy))} cm`);
     this.raw(`${num(pt(w))} 0 0 ${num(pt(h))} ${num(-pt(w / 2))} ${num(-pt(h / 2))} cm`);
     this.raw(`/${name} Do`);
@@ -275,8 +326,8 @@ class Page {
 }
 
 // ---------------------------------------------------------------- raster helper
-async function rasterOf(L, dpi) {
-  const c = rasterLayerToCanvas(L, dpi);
+async function rasterOf(L, dpi, box = null) {
+  const c = rasterLayerToCanvas(L, dpi, box);
   let alpha = null;
   try {
     const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -308,33 +359,57 @@ export async function buildPDF(opts = {}) {
   for (const L of doc.layers) {
     if (!L.visible) continue;
     const alpha = L.opacity ?? 1;
+    const blend = L.blend && L.blend !== 'normal' ? L.blend : null;
     switch (L.type) {
       case 'rect':
         page.rect(L.x, L.y, L.w, L.h, {
           fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
-          lw: L.strokeW, dash: L.dash, radius: L.radius, alpha,
+          lw: L.strokeW, dash: dashArray(L), radius: L.radius, alpha, blend,
         });
         break;
       case 'ellipse':
         page.ellipse(L.x + L.w / 2, L.y + L.h / 2, L.w / 2, L.h / 2, {
           fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
-          lw: L.strokeW, dash: L.dash, alpha,
+          lw: L.strokeW, dash: dashArray(L), alpha, blend,
         });
         break;
       case 'line': case 'arrow': {
-        const segs = arrowSegments(L);
-        page.segments(segs, { stroke: L.stroke, lw: L.strokeW, dash: L.dash, alpha });
-        const hs = Math.max(0.4, L.head || 2.2);
-        const first = segs[0], last = segs[segs.length - 1];
+        const hasEndW = L.arrow === 'end' || L.arrow === 'both';
+        const hasStartW = L.arrow === 'start' || L.arrow === 'both';
+        const trimW = headTrim(L);
+        if (Math.abs(L.wave || 0) > 0.01) {
+          const g = arrowEndGeometry(L);
+          const pts = trimPolyline(g.pts, hasStartW ? trimW : 0, hasEndW ? trimW : 0);
+          const straightW = tipStraight(L);
+          page.path(pts, { stroke: L.stroke, lw: L.strokeW, dash: dashArray(L), alpha, blend });
+          const hsW = headSize(L);
+          const headsW = [];
+          if (hasEndW) headsW.push([g.last.p, straightW ? g.last.chord : g.last.ang]);
+          if (hasStartW) headsW.push([g.first.p, straightW ? g.first.chord : g.first.ang]);
+          for (const [p2, ang] of headsW) {
+            const gg = headGeometry(L.headStyle || 'triangle', p2, ang, hsW);
+            if (gg.kind === 'poly') page.path(gg.pts, { fill: L.stroke, alpha, blend, close: true });
+            else if (gg.kind === 'polyline' || gg.kind === 'line') page.path(gg.pts, { stroke: L.stroke, lw: L.strokeW, alpha, blend });
+            else page.ellipse(gg.center.x, gg.center.y, gg.r, gg.r, { fill: L.stroke, alpha, blend });
+          }
+          break;
+        }
+        const fullW = arrowSegments(L);
+        const segsW = trimSegments(fullW, hasStartW ? trimW : 0, hasEndW ? trimW : 0);
+        page.segments(segsW, { stroke: L.stroke, lw: L.strokeW, dash: dashArray(L), alpha, blend });
+        const hs = headSize(L);
+        const first = fullW[0], last = fullW[fullW.length - 1];
+        const chordW = Math.atan2(last.p1.y - first.p0.y, last.p1.x - first.p0.x);
+        const straightW2 = tipStraight(L);
         const heads = [];
-        if (L.arrow === 'end' || L.arrow === 'both') heads.push([last.p1, segTangent(last, 'end')]);
-        if (L.arrow === 'start' || L.arrow === 'both') heads.push([first.p0, segTangent(first, 'start')]);
+        if (hasEndW) heads.push([last.p1, straightW2 ? chordW : segTangent(last, 'end')]);
+        if (hasStartW) heads.push([first.p0, straightW2 ? chordW + Math.PI : segTangent(first, 'start') + Math.PI]);
         for (const [p, ang] of heads) {
           const g = headGeometry(L.headStyle || 'triangle', p, ang, hs);
-          if (g.kind === 'poly') page.path(g.pts, { fill: L.stroke, alpha, close: true });
-          else if (g.kind === 'polyline') page.path(g.pts, { stroke: L.stroke, lw: L.strokeW, alpha });
-          else if (g.kind === 'line') page.path(g.pts, { stroke: L.stroke, lw: L.strokeW, alpha });
-          else page.ellipse(g.center.x, g.center.y, g.r, g.r, { fill: L.stroke, alpha });
+          if (g.kind === 'poly') page.path(g.pts, { fill: L.stroke, alpha, blend, close: true });
+          else if (g.kind === 'polyline') page.path(g.pts, { stroke: L.stroke, lw: L.strokeW, alpha, blend });
+          else if (g.kind === 'line') page.path(g.pts, { stroke: L.stroke, lw: L.strokeW, alpha, blend });
+          else page.ellipse(g.center.x, g.center.y, g.r, g.r, { fill: L.stroke, alpha, blend });
         }
         break;
       }
@@ -357,7 +432,7 @@ export async function buildPDF(opts = {}) {
             const stroke = L.boxStrokeOn ? (L.boxStroke || '#111318') : null;
             if (shape === 'ellipse') {
               page.ellipse(L.x + L.w / 2, L.y + L.h / 2, L.w / 2, L.h / 2,
-                { fill, stroke, lw: L.boxStrokeW || 0.3, alpha });
+                { fill, stroke, lw: L.boxStrokeW || 0.3, alpha, blend });
             } else {
               const r = shape === 'pill' ? Math.min(L.w, L.h) / 2
                 : shape === 'round' ? Math.min(L.boxRadius ?? 1.2, Math.min(L.w, L.h) / 2) : 0;
@@ -375,7 +450,7 @@ export async function buildPDF(opts = {}) {
                 for (const r of fontRuns(it.str, baseFont)) {
                   fontsUsed.add(r.font);
                   page.text(x, baseY + it.shift * sizeMm, r.str,
-                    { font: r.font, sizeMm: sizeMm * it.scale, color: L.color, alpha, ...(glyphStroke || {}) });
+                    { font: r.font, sizeMm: sizeMm * it.scale, color: L.color, alpha, blend, ...(glyphStroke || {}) });
                   x += layoutRich(r.str, L.family || 'Helvetica', effWeight(L), L.italic).w * sizeMm * it.scale;
                 }
               } else {
@@ -385,7 +460,7 @@ export async function buildPDF(opts = {}) {
                   let x = x0;
                   for (const r of fontRuns(text, baseFont)) {
                     fontsUsed.add(r.font);
-                    page.text(x, y0, r.str, { font: r.font, sizeMm: s, color: L.color, alpha, ...(glyphStroke || {}) });
+                    page.text(x, y0, r.str, { font: r.font, sizeMm: s, color: L.color, alpha, blend, ...(glyphStroke || {}) });
                     x += layoutRich(r.str, L.family || 'Helvetica', effWeight(L), L.italic).w * s;
                   }
                 };
@@ -393,7 +468,7 @@ export async function buildPDF(opts = {}) {
                 drawPart(it.den, pad + L.x + it.denX * sizeMm, baseY + 0.52 * sizeMm);
                 page.path([{ x: pad + L.x + (it.x + 0.02) * sizeMm, y: baseY + 0.10 * sizeMm },
                            { x: pad + L.x + (it.x + it.w - 0.02) * sizeMm, y: baseY + 0.10 * sizeMm }],
-                  { stroke: L.color, lw: Math.max(0.02, sizeMm * 0.05), alpha });
+                  { stroke: L.color, lw: Math.max(0.02, sizeMm * 0.05), alpha, blend });
               }
             }
           });
@@ -401,7 +476,7 @@ export async function buildPDF(opts = {}) {
           const r = await rasterOf(L, Math.max(dpi, 600));
           images.push({ name: `Im${images.length + 1}`, ...r });
           rasterized.push(L.name || 'text');
-          page.image(images[images.length - 1].name, L.w, L.h, L.x + L.w / 2, L.y + L.h / 2, L.rot, alpha);
+          page.image(images[images.length - 1].name, L.w, L.h, L.x + L.w / 2, L.y + L.h / 2, L.rot, alpha, blend);
         }
         break;
       }
@@ -409,49 +484,57 @@ export async function buildPDF(opts = {}) {
         const sizeMm = (L.sizePt || 12) * PT_TO_MM;
         if (L.boxed) {
           page.rect(L.x - sizeMm * 0.22, L.y - sizeMm * 0.22, L.w + sizeMm * 0.44, L.h + sizeMm * 0.3,
-            { fill: L.boxColor || '#ffffff', alpha });
+            { fill: L.boxColor || '#ffffff', alpha, blend });
         }
         const f = standardPdfFamily(L.family || 'Helvetica Neue', effWeight(L) || 700, false) || 'Helvetica-Bold';
         fontsUsed.add(f);
-        page.text(L.x, L.y + sizeMm * 0.80, L.text || 'a', { font: f, sizeMm, color: L.color, alpha });
+        page.text(L.x, L.y + sizeMm * 0.80, L.text || 'a', { font: f, sizeMm, color: L.color, alpha, blend });
         break;
       }
       case 'scalebar': {
-        page.rect(L.x, L.y, L.w, L.h, { fill: L.color, alpha });
+        page.rect(L.x, L.y, L.w, L.h, { fill: L.color, alpha, blend });
         if (L.ticks) {
           const tw = Math.min(0.7, L.w * 0.08);
-          page.rect(L.x, L.y - L.h * 0.8, tw, L.h * 2.6, { fill: L.color, alpha });
-          page.rect(L.x + L.w - tw, L.y - L.h * 0.8, tw, L.h * 2.6, { fill: L.color, alpha });
+          page.rect(L.x, L.y - L.h * 0.8, tw, L.h * 2.6, { fill: L.color, alpha, blend });
+          page.rect(L.x + L.w - tw, L.y - L.h * 0.8, tw, L.h * 2.6, { fill: L.color, alpha, blend });
         }
         if (L.label) {
           const s = (L.labelSizePt || 7) * PT_TO_MM;
           const w = layoutRich(L.label, 'Helvetica', false, false).w * s;
           fontsUsed.add('Helvetica');
-          page.text(L.x + L.w / 2 - w / 2, L.y + L.h + s * 1.05, L.label, { font: 'Helvetica', sizeMm: s, color: L.color, alpha });
+          page.text(L.x + L.w / 2 - w / 2, L.y + L.h + s * 1.05, L.label, { font: 'Helvetica', sizeMm: s, color: L.color, alpha, blend });
         }
         break;
       }
       case 'callout': {
         const sz = L.w;
         if (L.shape === 'square') {
-          page.rect(L.x, L.y, L.w, L.h, { fill: L.fill, stroke: L.strokeOn ? L.stroke : null, lw: L.strokeW, alpha });
+          page.rect(L.x, L.y, L.w, L.h, { fill: L.fill, stroke: L.strokeOn ? L.stroke : null, lw: L.strokeW, alpha, blend });
         } else {
           page.ellipse(L.x + sz / 2, L.y + sz / 2, sz / 2, sz / 2,
-            { fill: L.fill, stroke: L.strokeOn ? L.stroke : null, lw: L.strokeW, alpha });
+            { fill: L.fill, stroke: L.strokeOn ? L.stroke : null, lw: L.strokeW, alpha, blend });
         }
         const s = sz * 0.60;
         const f = L.bold ? 'Helvetica-Bold' : 'Helvetica';
         fontsUsed.add(f);
         const tw = layoutRich(String(L.n), 'Helvetica', L.bold, false).w * s;
-        page.text(L.x + (L.w - tw) / 2, L.y + L.h / 2 + s * 0.36, String(L.n), { font: f, sizeMm: s, color: L.color, alpha });
+        page.text(L.x + (L.w - tw) / 2, L.y + L.h / 2 + s * 0.36, String(L.n), { font: f, sizeMm: s, color: L.color, alpha, blend });
         break;
       }
       case 'image': case 'svg': {
-        const r = await rasterOf(L, dpi);
+        const box = L.type === 'image' ? layerRasterBox(L) : null;
+        const r = await rasterOf(L, dpi, box);
         images.push({ name: `Im${images.length + 1}`, ...r });
-        page.image(images[images.length - 1].name, L.w, L.h, L.x + L.w / 2, L.y + L.h / 2, L.rot, alpha);
-        if (L.border && L.border.on) {
-          page.rect(L.x, L.y, L.w, L.h, { stroke: L.border.color, lw: L.border.w, alpha });
+        const bx = box || { x: 0, y: 0, w: L.w, h: L.h };
+        page.image(images[images.length - 1].name, bx.w, bx.h,
+          L.x + bx.x + bx.w / 2, L.y + bx.y + bx.h / 2, L.rot, alpha, blend);
+        if (L.border && L.border.on && !isWarped(L)) {
+          const { cmds } = layerFrameCmds(L);
+          page.cmdsPath(shiftCmds(cmds, L.x, L.y), {
+            stroke: L.border.color || '#111318', lw: L.border.w ?? 0.3, alpha, blend,
+            dash: dashArray({ strokeW: L.border.w ?? 0.3, dash: L.border.dash, dashStyle: L.border.dashStyle }),
+            rot: L.rot || 0, cx: L.x + L.w / 2, cy: L.y + L.h / 2,
+          });
         }
         break;
       }
@@ -487,8 +570,9 @@ export async function buildPDF(opts = {}) {
   }
 
   const gsIds = {};
-  for (const k of page._gs) {
-    gsIds[k] = pdf.add(`<< /Type /ExtGState /ca ${num(Math.min(1, k / 100))} /CA ${num(Math.min(1, k / 100))} >>\n`);
+  for (const [key, { k, bm }] of page._gs) {
+    const a = num(Math.min(1, k / 100));
+    gsIds[key] = pdf.add(`<< /Type /ExtGState /ca ${a} /CA ${a}${bm ? ` /BM /${bm}` : ''} >>\n`);
   }
 
   const fontRes = Object.entries(fontIds).map(([k, id]) => `/${k} ${id} 0 R`).join(' ');

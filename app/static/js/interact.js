@@ -1,20 +1,29 @@
 // Pointer / keyboard interaction: select, move, resize, rotate, crop, pan, zoom.
 import {
   state, PX_PER_MM, layerCenter, layerSize, layerBBox, layerDefaults, addLayer,
-  findLayer, selLayer, select, topLayerAt, hitLayer, rotPt, invRotPt,
+  findLayer, selLayer, select, topLayerAt, hitLayer, rotPt, invRotPt, canRotate,
   beginGesture, endGesture, pushUndo, emit, changed, uid,
-  arrowPoints, setArrowPoints, syncLineBounds, insertArrowPoint,
+  arrowPoints, setArrowPoints, syncLineBounds, insertArrowPoint, gridCfg,
 } from './model.js';
 import {
   draw, docToScreen, screenToDoc, screenToMm, scalePxPerMm, handleDocPositions,
-  rotateHandleDoc, canvasState, cropHandleScreens, syncTextMetrics,
+  rotateHandleDoc, canvasState, cropHandleScreens, syncTextMetrics, warpHandleScreens,
 } from './render.js';
 import { placementSize } from './assets.js';
+import { warpQuad, isWarped } from './warp.js';
 
 const HANDLE_CURSOR = {
   nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
   n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
 };
+
+// A real rotate cursor, so the grip and the corner zones read as "turn this".
+const ROTATE_CURSOR = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">' +
+  '<path d="M22 14a8 8 0 1 1-2.35-5.65" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>' +
+  '<path d="M22 14a8 8 0 1 1-2.35-5.65" fill="none" stroke="#2f7ef5" stroke-width="2.6" stroke-linecap="round"/>' +
+  '<path d="M21.2 3.2l.3 6.1-6.1-.3z" fill="#2f7ef5" stroke="#ffffff" stroke-width="1.2"/>' +
+  '</svg>') + '") 14 14, grab';
 
 export const drag = {
   mode: null, pointerId: null, start: null, startDoc: null,
@@ -86,6 +95,47 @@ function onWheel(e) {
   }
 }
 
+// ------------------------------------------------------------------ touch
+// Two fingers: distance drives the zoom, the midpoint drives the pan, so the point under the
+// fingers stays put.
+const touchPointers = new Map();
+let pinch = null;
+
+function pinchGeometry() {
+  const pts = [...touchPointers.values()];
+  if (pts.length < 2) return null;
+  return {
+    mid: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
+    dist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+  };
+}
+
+function startPinch() {
+  const g = pinchGeometry();
+  if (!g) return;
+  const S = scalePxPerMm();
+  pinch = {
+    dist: g.dist,
+    zoom: state.view.zoom,
+    // the document point under the fingers when the pinch began
+    doc: { x: (g.mid.x - state.view.panX) / S, y: (g.mid.y - state.view.panY) / S },
+  };
+  state.dragging = 'zoom';
+  canvasState.cv.style.cursor = 'grabbing';
+}
+
+function updatePinch() {
+  const g = pinchGeometry();
+  if (!pinch || !g) return;
+  const zoom = Math.max(0.02, Math.min(12, pinch.zoom * (g.dist / pinch.dist)));
+  const S = zoom * PX_PER_MM;
+  state.view.zoom = zoom;
+  state.view.panX = g.mid.x - pinch.doc.x * S;
+  state.view.panY = g.mid.y - pinch.doc.y * S;
+  emit('zoom');
+  draw();
+}
+
 function beginPan(e, pos) {
   drag.mode = 'pan';
   drag.panStart = { x: state.view.panX, y: state.view.panY };
@@ -93,21 +143,83 @@ function beginPan(e, pos) {
   try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
 }
 
+// Rotation starts from the grip above the selection, or from the open corner just outside
+// any of the four handles (the gesture people try first).
+function rotateZone(L, p) {
+  const c = layerCenter(L);
+  const lp = invRotPt(p, c, L.rot);
+  const outX = lp.x < L.x ? -1 : lp.x > L.x + L.w ? 1 : 0;
+  const outY = lp.y < L.y ? -1 : lp.y > L.y + L.h ? 1 : 0;
+  if (!outX || !outY) return false;
+  const cx = outX < 0 ? L.x : L.x + L.w;
+  const cy = outY < 0 ? L.y : L.y + L.h;
+  return Math.hypot(lp.x - cx, lp.y - cy) <= screenToMm(26);
+}
+
+function startRotate(e, pos, L) {
+  drag.mode = 'rotate'; drag.layerId = L.id;
+  drag.startRot = L.rot || 0;
+  drag.center = layerCenter(L);
+  drag.startAngle = Math.atan2(screenToDoc(pos.x, pos.y).y - drag.center.y,
+    screenToDoc(pos.x, pos.y).x - drag.center.x);
+  state.dragging = 'rotate';
+  beginGesture();
+  updateCursor(pos);
+  try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
+  draw();
+}
+
 function onDown(e) {
   const pos = eventPos(e);
   const p = screenToDoc(pos.x, pos.y);
   drag.shift = e.shiftKey; drag.alt = e.altKey; drag.moved = 0;
   drag.pointerId = e.pointerId;
+  state.dragging = null;
+  drag.touch = e.pointerType === 'touch';
+  const R = drag.touch ? 18 : 7;      // handle pick radius: a fingertip is wider than a cursor
+
+  // two fingers: pinch-zoom and pan, unless a gesture is already running
+  if (drag.touch) {
+    touchPointers.set(e.pointerId, pos);
+    if (touchPointers.size >= 2) {
+      // a second finger means pinch — unless the first one is already dragging something
+      if (!drag.mode || (drag.mode !== 'pan' && drag.moved < 8)) {
+        if (drag.mode) { endGesture(false); drag.mode = null; drag.layerId = null; }
+        startPinch();
+      }
+      return;
+    }
+  }
 
   if (e.button === 1 || spaceDown || state.tool === 'hand') { beginPan(e, pos); updateCursor(); return; }
   if (e.button !== 0) return;
+
+  // a mode left over from a layer that no longer exists must not eat this click
+  if (state.warpEdit && state.warpEdit.id !== state.sel) state.warpEdit = null;
+  if (state.cropEdit && state.cropEdit.id !== state.sel) state.cropEdit = null;
+
+  // --- deform mode (four-corner warp)
+  if (state.warpEdit) {
+    const L = selLayer();
+    if (L) {
+      const hs = warpHandleScreens();
+      const h = hs.find(h => Math.hypot(h.x - pos.x, h.y - pos.y) <= (drag.touch ? 20 : 11));
+      if (h) {
+        drag.mode = 'warp'; drag.handle = h.id; drag.layerId = L.id;
+        beginGesture();
+        try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
+        return;
+      }
+    }
+    return;                    // clicks elsewhere leave the warp alone
+  }
 
   // --- crop mode
   if (state.cropEdit) {
     const L = selLayer();
     if (L) {
       const hs = cropHandleScreens();
-      const h = hs.find(h => Math.hypot(h.x - pos.x, h.y - pos.y) <= 7);
+      const h = hs.find(h => Math.hypot(h.x - pos.x, h.y - pos.y) <= (drag.touch ? 18 : 7));
       if (h) {
         drag.mode = 'crop-handle'; drag.handle = h.id; drag.layerId = L.id;
         drag.startRect = { ...state.cropEdit.rect };
@@ -137,18 +249,32 @@ function onDown(e) {
     const L = selLayer();
     if (L) {
       const rh = docToScreen(rotateHandleDoc(L));
-      if (Math.hypot(rh.x - pos.x, rh.y - pos.y) <= 8) {
-        drag.mode = 'rotate'; drag.layerId = L.id;
-        drag.startRot = L.rot;
-        drag.center = layerCenter(L);
-        drag.startAngle = Math.atan2(p.y - drag.center.y, p.x - drag.center.x);
-        beginGesture();
-        try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
+      if (canRotate(L) && Math.hypot(rh.x - pos.x, rh.y - pos.y) <= (drag.touch ? 26 : 12)) {
+        startRotate(e, pos, L);
         return;
       }
-      for (const h of handleDocPositions(L)) {
+      if (canRotate(L) && rotateZone(L, p)) {
+        startRotate(e, pos, L);
+        return;
+      }
+      // Grab handles only when the layer has room for them on screen: at low zoom, or on a
+      // phone, an 18 px reach would swallow a small shape and every drag would resize it.
+      // Near the middle of a small layer the drag moves it; the corners still resize.
+      const S2 = scalePxPerMm();
+      const spanPx = (L.type === 'line' || L.type === 'arrow')
+        ? (() => {
+          const pts = arrowPoints(L);
+          let m = 0;
+          for (let i = 1; i < pts.length; i++) m = Math.max(m, Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+          return m * S2;
+        })()
+        : Math.min(L.w * S2, L.h * S2);
+      const cScreen = docToScreen(layerCenter(L));
+      const nearMid = Math.hypot(pos.x - cScreen.x, pos.y - cScreen.y) < Math.min(R, spanPx * 0.35);
+      const picks = (spanPx >= R * 3 || !nearMid) ? handleDocPositions(L) : [];
+      for (const h of picks) {
         const sp = docToScreen(h);
-        if (Math.hypot(sp.x - pos.x, sp.y - pos.y) <= 7) {
+        if (Math.hypot(sp.x - pos.x, sp.y - pos.y) <= R) {
           beginGesture();
           let handle = h.id;
           if (handle.startsWith('mid')) {
@@ -167,7 +293,7 @@ function onDown(e) {
         }
       }
     }
-    const hit = topLayerAt(state.doc, p, screenToMm(4));
+    const hit = topLayerAt(state.doc, p, screenToMm(drag.touch ? 10 : 4));
     if (hit) {
       select(hit.id);
       emit('selection');
@@ -193,10 +319,17 @@ function onDown(e) {
     enterCrop();
     return;
   }
-  if (['rect', 'ellipse', 'line', 'arrow', 'arrowcurve', 'scalebar'].includes(state.tool)) {
+  if (['rect', 'ellipse', 'line', 'arrow', 'arrowcurve', 'wavyarrow', 'scalebar'].includes(state.tool)) {
     beginGesture();               // snapshot BEFORE the layer exists
-    const L = makeNew(state.tool, p);
-    drag.mode = 'create'; drag.layerId = L.id; drag.startDoc = p;
+    // the press point snaps too, so both ends of a new arrow can land on the grid
+    let sp = p;
+    if (state.snap && !e.altKey) {
+      const g = [];
+      sp = snapPoint(p, null, g);
+      state.guides = g;
+    }
+    const L = makeNew(state.tool, sp);
+    drag.mode = 'create'; drag.layerId = L.id; drag.startDoc = sp;
     drag.startLayer = JSON.parse(JSON.stringify(L));
     try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
     return;
@@ -208,6 +341,11 @@ function onMove(e) {
   const p = screenToDoc(pos.x, pos.y);
   state.hover = p;
   emit('hover', p);
+
+  if (e.pointerType === 'touch' && touchPointers.has(e.pointerId)) {
+    touchPointers.set(e.pointerId, pos);
+    if (pinch) { updatePinch(); return; }
+  }
 
   if (!drag.mode) { updateCursor(pos); return; }
   if (drag.pointerId !== null && e.pointerId !== drag.pointerId) return;
@@ -230,7 +368,7 @@ function onMove(e) {
       if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0;
     }
     let snapX = null, snapY = null;
-    if (!drag.alt) {
+    if (state.snap && !drag.alt) {
       // snap against the gesture's START box: L has already moved during earlier moves
       const s = computeSnap(drag.startLayer, dx, dy);
       dx = s.dx; dy = s.dy; snapX = s.snapX; snapY = s.snapY;
@@ -241,23 +379,44 @@ function onMove(e) {
     applyDelta(L, drag.startLayer, dx, dy);
   } else if (drag.mode === 'resize') {
     resizeTo(L, drag.startLayer, drag.handle, p, drag.shift, drag.startCenter);
+  } else if (drag.mode === 'warp') {
+    const c = layerCenter(L);
+    const lp = invRotPt(p, c, L.rot);
+    const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    state.warpEdit.quad[Number(drag.handle)] = {
+      x: cl((lp.x - L.x) / Math.max(0.01, L.w), -0.4, 1.4),
+      y: cl((lp.y - L.y) / Math.max(0.01, L.h), -0.4, 1.4),
+    };
   } else if (drag.mode === 'rotate') {
     const ang = Math.atan2(p.y - drag.center.y, p.x - drag.center.x);
     let deg = drag.startRot + (ang - drag.startAngle) * 180 / Math.PI;
+    // Shift steps in 15°, and keep the number tidy either way
     if (drag.shift) deg = Math.round(deg / 15) * 15;
     L.rot = Math.round(deg * 10) / 10;
+    canvasState.cv.style.cursor = 'grabbing';
   } else if (drag.mode === 'create') {
     updateCreate(L, drag.startDoc, p, drag.shift);
   } else if (drag.mode === 'crop-new' || drag.mode === 'crop-handle') {
     updateCropRect(L, pos, p);
   }
   draw();
-  if (drag.mode === 'move' || drag.mode === 'resize') emit('props-live');
+  if (drag.mode === 'move' || drag.mode === 'resize' || drag.mode === 'rotate') emit('props-live');
 }
 
 function onUp(e) {
+  if (e.pointerType === 'touch') {
+    touchPointers.delete(e.pointerId);
+    if (pinch && touchPointers.size < 2) {
+      pinch = null;
+      state.dragging = null;
+      updateCursor(eventPos(e));
+      draw();
+      if (!drag.mode) return;
+    }
+  }
   if (!drag.mode) return;
   const wasMode = drag.mode;
+  state.dragging = null;
   if (wasMode === 'create') {
     const L = findLayer(drag.layerId);
     if (L) {
@@ -274,6 +433,16 @@ function onUp(e) {
       }
       normalizeLine(L);
       delete L._autoBend;
+      if (L.type === 'line' || L.type === 'arrow') {
+        if (L._autoWave) {
+          // size the wave to the line that was actually drawn
+          const len = Math.hypot((L.x2 || 0) - (L.x1 || 0), (L.y2 || 0) - (L.y1 || 0)) || 20;
+          L.wave = Math.max(1.5, Math.min(6, Math.round(len * 0.035 * 10) / 10));
+          L.waveLen = Math.max(5, Math.min(24, Math.round(len / 11)));
+          delete L._autoWave;
+        }
+        autoNameLine(L);
+      }
     }
     setTool('select');
   }
@@ -292,6 +461,19 @@ function onUp(e) {
 function onDblClick(e) {
   const pos = eventPos(e);
   const p = screenToDoc(pos.x, pos.y);
+  // double-clicking the rotate grip squares the layer back up
+  const L = selLayer();
+  if (L && canRotate(L)) {
+    const rh = docToScreen(rotateHandleDoc(L));
+    if (Math.hypot(rh.x - pos.x, rh.y - pos.y) <= 12) {
+      pushUndo();
+      L.rot = 0;
+      drag.mode = null;
+      changed(); emit('selection'); draw();
+      emit('toast', 'Rotation reset');
+      return;
+    }
+  }
   const hit = topLayerAt(state.doc, p, screenToMm(4));
   if (!hit) return;
   select(hit.id); emit('selection');
@@ -306,12 +488,64 @@ function onDblClick(e) {
   draw();
 }
 
+// ------------------------------------------------------------------ lines
+// A line is always created as a line: heads, bend and wave are properties of it, set while
+// drawing (by the tool preset) or afterwards in the inspector.
+const AUTO_LINE_NAMES = new Set(['Line', 'Arrow', 'Double arrow', 'Wavy arrow', 'Curved arrow']);
+
+function autoNameLine(L) {
+  if (L.name && !AUTO_LINE_NAMES.has(L.name)) return;      // keep a name the user typed
+  L.name = Math.abs(L.wave || 0) > 0.01 ? 'Wavy arrow'
+    : L.arrow === 'both' ? 'Double arrow'
+      : (L.arrow && L.arrow !== 'none') ? (Math.abs(L.curve || 0) > 0.01 ? 'Curved arrow' : 'Arrow')
+        : 'Line';
+}
+
+export function applyLinePreset(L, preset) {
+  if (!L || (L.type !== 'line' && L.type !== 'arrow')) return L;
+  const len = Math.hypot((L.x2 || 0) - (L.x1 || 0), (L.y2 || 0) - (L.y1 || 0)) || 30;
+  if (preset === 'plain') {
+    L.arrow = 'none'; L.curve = 0; L.wave = 0;
+  } else if (preset === 'arrow') {
+    L.arrow = 'end'; L.curve = 0; L.wave = 0;
+  } else if (preset === 'both') {
+    L.arrow = 'both'; L.curve = 0; L.wave = 0;
+  } else if (preset === 'curve') {
+    L.arrow = 'end'; L.wave = 0;
+    L.curve = Math.max(4, Math.round(len * 0.14 * 10) / 10);
+  } else if (preset === 'wave') {
+    L.arrow = 'end'; L.curve = 0;
+    L.wave = Math.max(2, Math.round(len * 0.04 * 10) / 10);
+    L.waveLen = Math.max(5, Math.round(len / 9));
+  }
+  autoNameLine(L);
+  return L;
+}
+
+// Pick the line tool with a starting look (L / A / B / W and the toolbar button).
+export function setLineTool(preset = 'plain') {
+  state.linePreset = preset;
+  state.tool = 'line';
+  state.cropEdit = null;
+  state.warpEdit = null;
+  emit('tool');
+  updateCursor();
+  draw();
+  return preset;
+}
+
 // ------------------------------------------------------------------ create
 function makeNew(type, p) {
-  const L = layerDefaults(type === 'arrowcurve' ? 'arrow' : type);
-  if (type === 'arrowcurve') {
-    L.headStyle = 'triangle';
-    L._autoBend = true;        // bows the arrow out while it is being dragged
+  const t = (type === 'arrow' || type === 'arrowcurve' || type === 'wavyarrow') ? 'line' : type;
+  const L = layerDefaults(t);
+  if (t === 'line') {
+    // create as a line first; heads/bend/wave come from the preset that started the gesture
+    const preset = type === 'arrowcurve' ? 'curve' : type === 'wavyarrow' ? 'wave'
+      : type === 'arrow' ? 'arrow' : (state.linePreset || 'plain');
+    L.arrow = preset === 'plain' ? 'none' : preset === 'both' ? 'both' : 'end';
+    if (preset === 'curve') L._autoBend = true;      // bows out while it is being dragged
+    if (preset === 'wave') { L.wave = 2.5; L.waveLen = 7; L._autoWave = true; }
+    autoNameLine(L);
   }
   if (L.type === 'line' || L.type === 'arrow') {
     setArrowPoints(L, [{ x: p.x, y: p.y }, { x: p.x + 0.01, y: p.y }]);
@@ -335,6 +569,15 @@ function updateCreate(L, a, b, shift) {
       const len = Math.hypot(bx - a.x, by - a.y);
       bx = a.x + Math.cos(snapped) * len;
       by = a.y + Math.sin(snapped) * len;
+      state.guides = [];
+    } else if (state.snap && !drag.alt) {
+      // the end point snaps while drawing, so arrows land exactly on the grid/edges
+      const g = [];
+      const s = snapPoint(b, L.id, g);
+      bx = s.x; by = s.y;
+      state.guides = g;
+    } else {
+      state.guides = [];
     }
     setArrowPoints(L, [{ x: a.x, y: a.y }, { x: bx, y: by }]);
     if (L._autoBend) {
@@ -354,6 +597,15 @@ function updateCreate(L, a, b, shift) {
   if (shift) {
     const m = Math.max(Math.abs(w), Math.abs(h));
     w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m;
+    state.guides = [];
+  } else if (state.snap && !drag.alt) {
+    // the dragged corner snaps like any other point
+    const g = [];
+    const s = snapPoint(b, L.id, g);
+    w = s.x - a.x; h = s.y - a.y;
+    state.guides = g;
+  } else {
+    state.guides = [];
   }
   L.x = Math.min(a.x, a.x + w);
   L.y = Math.min(a.y, a.y + h);
@@ -401,6 +653,13 @@ function resizeTo(L, start, handle, p, shift, c0) {
         const snapped = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
         const len = Math.hypot(target.x - ref.x, target.y - ref.y);
         target = { x: ref.x + Math.cos(snapped) * len, y: ref.y + Math.sin(snapped) * len };
+      } else if (state.snap && !drag.alt) {
+        // a dragged node snaps like any other point: grid, page edges, other layers
+        const g = [];
+        target = snapPoint(target, L.id, g);
+        state.guides = g;
+      } else {
+        state.guides = [];
       }
       pts[idx] = target;
       setArrowPoints(L, pts);
@@ -414,6 +673,24 @@ function resizeTo(L, start, handle, p, shift, c0) {
   if (handle.includes('e')) right = Math.max(pl.x, left + 0.3);
   if (handle.includes('n')) top = Math.min(pl.y, bottom - 0.3);
   if (handle.includes('s')) bottom = Math.max(pl.y, top + 0.3);
+
+  // snap the edge being dragged to page edges/centres and to neighbouring layers
+  const guides = [];
+  if (state.snap && !drag.alt && !shift) {
+    const thr = screenToMm(6);
+    const t = snapTargets(L.id);
+    const take = (v, axis) => {
+      const s = snapEdge(v, t, thr, axis);
+      if (s.pos !== null) guides.push({ axis, pos: s.pos });
+      return s.v;
+    };
+    if (handle.includes('w')) left = take(left, 'x');
+    if (handle.includes('e')) right = take(right, 'x');
+    if (handle.includes('n')) top = take(top, 'y');
+    if (handle.includes('s')) bottom = take(bottom, 'y');
+  }
+  state.guides = guides;
+
   let w = right - left, h = bottom - top;
   if (shift && start.w > 1e-6 && start.h > 1e-6) {
     const ratio = start.w / start.h;
@@ -448,7 +725,45 @@ function snapTargets(excludeId) {
     xs.push(b.x, b.x + b.w / 2, b.x + b.w);
     ys.push(b.y, b.y + b.h / 2, b.y + b.h);
   }
-  return { xs, ys };
+  // grid lines are a fallback: page edges and other layers win when both are in reach
+  const gxs = [];
+  const gys = [];
+  const g = gridCfg(d);
+  if (g.on && g.snap && g.step > 0) {
+    for (let v = 0; v <= d.widthMm + 1e-9; v += g.step) gxs.push(+v.toFixed(6));
+    for (let v = 0; v <= d.heightMm + 1e-9; v += g.step) gys.push(+v.toFixed(6));
+  }
+  return { xs, ys, gxs, gys };
+}
+
+// Nearest target within `thr` for any of the probes (a box edge or its centre).
+function bestSnap(probes, targets, thr) {
+  let best = null;
+  for (const tgt of targets) {
+    for (const pr of probes) {
+      const d = tgt - pr;
+      if (Math.abs(d) <= thr && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, pos: tgt };
+    }
+  }
+  return best;
+}
+
+// Nearest snap target within `thr`, or the value unchanged (pos = null when nothing snapped).
+function snapEdge(v, t, thr, axis) {
+  const objs = axis === 'x' ? t.xs : t.ys;
+  const grid = axis === 'x' ? t.gxs : t.gys;
+  const best = bestSnap([v], objs, thr) || bestSnap([v], grid, thr);
+  return best ? { v: best.pos, pos: best.pos } : { v, pos: null };
+}
+
+// Snap a single point (a line node, a drag corner) on both axes and record the guides.
+function snapPoint(pt, excludeId, guides, thr = screenToMm(5)) {
+  const t = snapTargets(excludeId);
+  const sx = snapEdge(pt.x, t, thr, 'x');
+  const sy = snapEdge(pt.y, t, thr, 'y');
+  if (sx.pos !== null) guides.push({ axis: 'x', pos: sx.pos });
+  if (sy.pos !== null) guides.push({ axis: 'y', pos: sy.pos });
+  return { x: sx.v, y: sy.v };
 }
 
 function computeSnap(L, dx, dy) {
@@ -458,15 +773,8 @@ function computeSnap(L, dx, dy) {
   const t = snapTargets(L.id);
   const probesX = [base.x, base.x + base.w / 2, base.x + base.w];
   const probesY = [base.y, base.y + base.h / 2, base.y + base.h];
-  let bestX = null, bestY = null;
-  for (const tgt of t.xs) for (const pr of probesX) {
-    const d = tgt - pr;
-    if (Math.abs(d) <= thr && (!bestX || Math.abs(d) < Math.abs(bestX.d))) bestX = { d, pos: tgt };
-  }
-  for (const tgt of t.ys) for (const pr of probesY) {
-    const d = tgt - pr;
-    if (Math.abs(d) <= thr && (!bestY || Math.abs(d) < Math.abs(bestY.d))) bestY = { d, pos: tgt };
-  }
+  const bestX = bestSnap(probesX, t.xs, thr) || bestSnap(probesX, t.gxs, thr);
+  const bestY = bestSnap(probesY, t.ys, thr) || bestSnap(probesY, t.gys, thr);
   return {
     dx: dx + (bestX ? bestX.d : 0),
     dy: dy + (bestY ? bestY.d : 0),
@@ -479,6 +787,7 @@ function computeSnap(L, dx, dy) {
 export function setTool(t) {
   state.tool = t;
   state.cropEdit = null;
+  state.warpEdit = null;
   emit('tool');
   updateCursor();
   draw();
@@ -487,10 +796,40 @@ export function setTool(t) {
 export function enterCrop() {
   const L = selLayer();
   if (!L || L.type !== 'image') { emit('toast', 'Select an image to crop'); return; }
+  if (state.warpEdit) { state.warpEdit = null; emit('selection'); }
   if (state.cropEdit) return;
   state.cropEdit = { id: L.id, rect: { x: 0, y: 0, w: 1, h: 1 } };
   state.tool = 'crop';
   emit('tool'); emit('selection'); draw();
+}
+
+// ---- deform: a four-corner (projective) warp, edited with handles on the image
+export function enterWarp() {
+  const L = selLayer();
+  if (!L || L.type !== 'image') { emit('toast', 'Select an image to deform'); return; }
+  if (state.cropEdit) { state.cropEdit = null; state.tool = 'select'; emit('tool'); }
+  if (state.warpEdit && state.warpEdit.id === L.id) return;
+  state.warpEdit = { id: L.id, quad: warpQuad(L).map(p => ({ ...p })) };
+  emit('selection'); draw();
+}
+
+export function applyWarp() {
+  const L = selLayer();
+  const we = state.warpEdit;
+  if (!L || !we || we.id !== L.id) return;
+  const q = we.quad.map(p => ({ x: Math.round(p.x * 1e4) / 1e4, y: Math.round(p.y * 1e4) / 1e4 }));
+  const identity = q.every((p, i) =>
+    Math.abs(p.x - [0, 1, 1, 0][i]) < 1e-3 && Math.abs(p.y - [0, 0, 1, 1][i]) < 1e-3);
+  pushUndo();
+  if (identity) delete L.quad; else L.quad = q;
+  state.warpEdit = null;
+  changed(); emit('selection'); emit('layers'); draw();
+  emit('toast', identity ? 'Deform reset' : 'Deform applied');
+}
+
+export function cancelWarp() {
+  state.warpEdit = null;
+  emit('selection'); draw();
 }
 
 export function applyCrop() {
@@ -588,11 +927,26 @@ export function updateCursor(pos) {
   if (spaceDown || state.tool === 'hand') { cv.style.cursor = 'grab'; return; }
   if (!pos) pos = null;
   if (state.cropEdit) { cv.style.cursor = 'crosshair'; return; }
+  if (state.warpEdit) {
+    const hs = warpHandleScreens();
+    const over = hs.some(h => Math.hypot(h.x - pos.x, h.y - pos.y) <= 11);
+    cv.style.cursor = over ? 'move' : 'default';
+    return;
+  }
   if (state.tool === 'select' && pos) {
     const L = selLayer();
     if (L) {
-      const rh = docToScreen(rotateHandleDoc(L));
-      if (Math.hypot(rh.x - pos.x, rh.y - pos.y) <= 8) { cv.style.cursor = 'grab'; return; }
+      if (canRotate(L)) {
+        const rh = docToScreen(rotateHandleDoc(L));
+        if (Math.hypot(rh.x - pos.x, rh.y - pos.y) <= 12) {
+          cv.style.cursor = drag.mode === 'rotate' ? 'grabbing' : ROTATE_CURSOR;
+          return;
+        }
+        if (rotateZone(L, screenToDoc(pos.x, pos.y))) {
+          cv.style.cursor = drag.mode === 'rotate' ? 'grabbing' : ROTATE_CURSOR;
+          return;
+        }
+      }
       for (const h of handleDocPositions(L)) {
         const sp = docToScreen(h);
         if (Math.hypot(sp.x - pos.x, sp.y - pos.y) <= 7) {
@@ -606,7 +960,8 @@ export function updateCursor(pos) {
     cv.style.cursor = 'default';
     return;
   }
-  cv.style.cursor = state.tool === 'text' || state.tool === 'label' ? 'text' : 'crosshair';
+  cv.style.cursor = state.tool === 'text' || state.tool === 'label' ? 'text'
+    : state.tool === 'select' ? 'default' : 'crosshair';
 }
 
 // ------------------------------------------------------------------ text click

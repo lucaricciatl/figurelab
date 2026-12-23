@@ -2,9 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#14161a" />
+<meta name="color-scheme" content="dark" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="FigureLab" />
+<link rel="manifest" href="/static/manifest.webmanifest" />
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/static/icon.svg" />
 <title>FigureLab — scientific figure editor</title>
-<link rel="stylesheet" href="/static/css/app.css?v=0.2.0" />
+<link rel="stylesheet" href="/static/css/app.css?v=0.4.2" />
 </head>
 <body data-view="gallery">
 
@@ -87,6 +96,14 @@
     <button id="btnRedo" class="btn icon" title="Redo (⇧⌘Z)">↷</button>
   </div>
   <div class="group tight">
+    <button id="btnSnap" class="btn icon on" title="Snapping on/off — page edges, centres, other layers and the grid (G)" aria-pressed="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M7 3.5v8.5a5 5 0 0 0 10 0V3.5"/><path d="M7 8h4M13 8h4"/></svg>
+    </button>
+    <button id="btnGrid" class="btn icon on" title="Show the millimetre grid (⇧G)" aria-pressed="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="3" y="3" width="18" height="18" stroke-width="1.9"/></svg>
+    </button>
+  </div>
+  <div class="group tight">
     <button id="btnZoomOut" class="btn icon" title="Zoom out (−)">−</button>
     <button id="btnZoomFit" class="btn" title="Fit page (0)">Fit</button>
     <button id="btnZoomIn" class="btn icon" title="Zoom in (+)">+</button>
@@ -103,9 +120,7 @@
     <div class="sep"></div>
     <button class="tool" data-tool="rect" title="Rectangle (R)"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg></button>
     <button class="tool" data-tool="ellipse" title="Ellipse (E)"><svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
-    <button class="tool" data-tool="line" title="Line (L)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19L20 5"/></svg></button>
-    <button class="tool" data-tool="arrow" title="Arrow (A)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19L19 6M19 6h-6M19 6v6"/></svg></button>
-    <button class="tool" data-tool="arrowcurve" title="Curved arrow (B)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19c5 0 7-12 14-12M18 3l-4 4M18 11l-4-4"/></svg></button>
+    <button class="tool" data-tool="line" title="Line — add heads, bend or wave in the inspector (L; A = arrow, B = curved, W = wavy)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19L20 5"/><path d="M20 5h-5.5M20 5v5.5"/></svg></button>
     <button class="tool" data-tool="text" title="Text (T)"><svg viewBox="0 0 24 24" fill="none"><path d="M5 6h14M12 6v13M9 19h6"/></svg></button>
     <button class="tool" data-tool="label" title="Panel label a/b/c (P)"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2"/><text x="12" y="16.5" text-anchor="middle" font-size="10" font-family="Helvetica" fill="currentColor" stroke="none">a</text></svg></button>
     <button class="tool" data-tool="scalebar" title="Scale bar (S)"><svg viewBox="0 0 24 24" fill="none"><path d="M4 15h16M4 11v8M20 11v8"/></svg></button>
@@ -117,14 +132,13 @@
 
   <div id="stage">
     <canvas id="cv"></canvas>
-    <div id="emptyState">
-      <div class="esTitle">Drop images here</div>
-      <div class="esSub">or <b>Add images…</b> — PNG, TIFF, JPEG, 16-bit rasters</div>
-    </div>
     <div id="dropOverlay"><span>Drop to place</span></div>
+    <button id="btnSide" class="fab" title="Layers &amp; properties"><span>☰</span><em id="fabSel"></em></button>
   </div>
 
+  <div id="sideBack" class="sideback"></div>
   <aside id="side">
+    <button id="btnSideClose" class="sideclose" title="Close">✕</button>
     <section class="panel" id="layersPanel">
       <header class="phead">
         <span>Layers</span>
@@ -156,7 +170,7 @@
   <span id="statPos" class="stat">—</span>
   <span id="statSel" class="stat">no selection</span>
   <div class="spacer"></div>
-  <span id="statHint" class="stat dim">V select · ⌘/Ctrl+wheel zoom · Space pan · drag &amp; drop images</span>
+  <span id="statHint" class="stat dim">V select · drag the grip above a layer to rotate · ⌘/Ctrl+wheel zoom · Space pan</span>
   <span id="statMsg" class="stat msg"></span>
 </footer>
 
@@ -254,21 +268,30 @@
       <div><kbd>H</kbd><span>pan (or hold Space)</span></div>
       <div><kbd>R</kbd><span>rectangle</span></div>
       <div><kbd>E</kbd><span>ellipse</span></div>
-      <div><kbd>L</kbd><span>line</span></div>
-      <div><kbd>A</kbd><span>arrow</span></div>
-      <div><kbd>B</kbd><span>curved arrow</span></div>
+      <div><kbd>L</kbd><span>line (then add heads / bend / wave in the inspector)</span></div>
+      <div><kbd>A</kbd><span>line with an arrow head</span></div>
+      <div><kbd>B</kbd><span>line with a bend</span></div>
+      <div><kbd>W</kbd><span>line with a wave</span></div>
       <div><kbd>T</kbd><span>text</span></div>
       <div><kbd>P</kbd><span>panel label</span></div>
       <div><kbd>S</kbd><span>scale bar</span></div>
       <div><kbd>C</kbd><span>crop selected image</span></div>
+      <div><kbd>Deform</kbd><span>four-corner warp: drag a corner, Enter applies, Esc cancels</span></div>
       <div><kbd>⌘ Z</kbd><span>undo</span></div>
       <div><kbd>⇧ ⌘ Z</kbd><span>redo</span></div>
       <div><kbd>⌘ D</kbd><span>duplicate layer</span></div>
       <div><kbd>⌫</kbd><span>delete layer</span></div>
       <div><kbd>⌘/Ctrl wheel</kbd><span>zoom at cursor</span></div>
       <div><kbd>0</kbd><span>fit page</span></div>
+      <div><kbd>Rotate grip</kbd><span>drag the grip above the selection — or just outside a corner — to rotate it</span></div>
+      <div><kbd>⇧ rotate</kbd><span>15° steps</span></div>
+      <div><kbd>Dbl-click grip</kbd><span>reset rotation to 0°</span></div>
       <div><kbd>Shift drag</kbd><span>constrain / keep ratio</span></div>
       <div><kbd>Arrows</kbd><span>nudge (Shift = 1 mm)</span></div>
+      <div><kbd>G</kbd><span>snapping on / off (Alt during a drag = ignore snap)</span></div>
+      <div><kbd>⇧G</kbd><span>grid on / off</span></div>
+      <div><kbd>Touch</kbd><span>one finger moves, two fingers pinch to zoom and pan</span></div>
+      <div><kbd>☰</kbd><span>on a phone: layers &amp; properties drawer</span></div>
       <div><kbd>Alt drag</kbd><span>pan with any tool</span></div>
     </div>
     <div class="mfoot"><button id="btnHelpClose" class="btn">Got it</button></div>
@@ -278,6 +301,12 @@
 <input id="filePicker" type="file" accept="image/*" multiple hidden />
 <input id="iconFilePicker" type="file" accept=".svg,image/svg+xml" multiple hidden />
 <input id="projectFilePicker" type="file" accept=".figurelab,application/json" hidden />
-<script type="module" src="/static/js/main.js?v=0.2.0"></script>
+
+<div id="updateBar" class="updatebar hidden">
+  <span>A newer version is installed.</span>
+  <button id="btnReloadNow" class="btn accent">Reload</button>
+</div>
+
+<script type="module" src="/static/js/main.js?v=0.4.2"></script>
 </body>
 </html>

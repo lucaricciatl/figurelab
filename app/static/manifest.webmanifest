@@ -1,0 +1,14 @@
+{
+  "name": "FigureLab",
+  "short_name": "FigureLab",
+  "description": "Scientific figure editor — layouts, frames, arrows and vector exports.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14161a",
+  "theme_color": "#14161a",
+  "icons": [
+    { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

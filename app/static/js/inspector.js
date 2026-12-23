@@ -2,12 +2,15 @@
 import {
   state, selLayer, select, changed, pushUndo, emit, removeLayer,
   duplicateLayer, moveLayer, setLayerOrder, PT_TO_MM, MM_TO_PT, BLENDS, HEAD_STYLES,
-  addLayer, layerDefaults, arrowPoints, setArrowPoints, effWeight,
+  addLayer, layerDefaults, arrowPoints, setArrowPoints, effWeight, canRotate, tipStraight, gridCfg,
+  figureCfg, applyFigureLineWidth, DASH_STYLES,
 } from './model.js';
 import { openFontPicker, weightsFor, splitFamily, fontStack, fonts as fontLib } from './fonts.js';
 import { draw, syncTextMetrics } from './render.js';
-import { enterCrop, applyCrop, cancelCrop, setTool } from './interact.js';
+import { enterCrop, applyCrop, cancelCrop, setTool, enterWarp, applyWarp, cancelWarp, applyLinePreset } from './interact.js';
 import { thumbUrl, getAsset, placementSize, retintSvgAsset } from './assets.js';
+import { FRAME_SHAPES, frameRadius, frameMaxRadius, frameSeedRadius } from './frame.js';
+import { isWarped } from './warp.js';
 
 const $ = sel => document.querySelector(sel);
 const h = (tag, cls, text) => {
@@ -174,6 +177,23 @@ export function renderInspector() {
         unitRow('Height', numInput({ value: state.doc.heightMm, step: 1, min: 10, max: 500, onInput: v => { state.doc.heightMm = v; emit('page'); draw(); } }), 'mm'),
         row('Background', colorInput(state.doc.background, v => { state.doc.background = v; emit('page'); })),
       );
+      const g = gridCfg();
+      b.append(checkbox('Show grid', g.on, v => { g.on = v; emit('page'); draw(); }));
+      b.append(checkbox('Snap to grid', g.snap, v => { g.snap = v; changed(); draw(); }));
+      b.append(unitRow('Grid step', numInput({ value: g.step, step: 1, min: 1, max: 50,
+        onInput: v => { g.step = v; changed(); draw(); } }), 'mm'));
+      b.append(h('div', 'insp-empty', 'Layers snap to the grid, the page edges and other layers; Alt during a drag ignores snapping.'));
+
+      // figure-wide line size: the default for new shapes, and a one-click uniform weight
+      b.append(unitRow('Line size', numInput({ value: figureCfg() * MM_TO_PT, step: 0.25, min: 0.1, max: 40,
+        onInput: v => { state.doc.lineW = v * PT_TO_MM; changed(); } }), 'pt'));
+      b.append(btn('Apply to all shapes', () => {
+        pushUndo();
+        const n = applyFigureLineWidth(figureCfg());
+        changed(); renderLayers(); draw();
+        emit('toast', n ? `Line size applied to ${n} layer${n === 1 ? '' : 's'}` : 'No stroked layers');
+      }));
+      b.append(h('div', 'insp-empty', 'New lines and shapes start at this width; Apply sets it on every stroked layer.'));
     });
     body.append(page);
     return;
@@ -192,6 +212,17 @@ export function renderInspector() {
     }));
   }
 
+  if (state.warpEdit && state.warpEdit.id === L.id) {
+    body.append(group('Deform', b => {
+      b.append(h('div', 'insp-empty', 'Drag the four green corners, then apply. The image is remapped, not cropped.'));
+      const apply = h('button', 'btn accent grow', 'Apply deform');
+      const cancel = h('button', 'btn ghost grow', 'Cancel');
+      apply.addEventListener('click', () => { applyWarp(); renderInspector(); });
+      cancel.addEventListener('click', () => { cancelWarp(); renderInspector(); });
+      b.append(pair(apply, cancel));
+    }));
+  }
+
   // ---- image
   if (L.type === 'image') {
     const a = getAsset(L);
@@ -204,6 +235,16 @@ export function renderInspector() {
       b.append(info);
       b.append(pair(
         btn('Crop', () => enterCrop()),
+        btn('Deform', () => enterWarp()),
+      ));
+      if (isWarped(L)) {
+        b.append(btn('Reset deform', () => {
+          pushUndo();
+          delete L.quad;
+          changed(); emit('selection'); draw();
+        }));
+      }
+      b.append(pair(
         btn('Original size', () => {
           if (!a) return;
           pushUndo();
@@ -230,13 +271,27 @@ export function renderInspector() {
       ));
     });
 
-    if (!L.border) L.border = { on: false, color: '#111318', w: 0.3 };
+    if (!L.border) L.border = { on: false, color: '#111318', w: 0.3, shape: 'rect', radius: 2 };
+    if (!L.border.shape) L.border.shape = 'rect';
     const gFrame = group('Frame', b => {
-      b.append(row('Frame',
+      b.append(row('Outline',
         checkbox('', L.border.on, val => { L.border.on = val; changed(); emit('selection'); }),
         colorInput(L.border.color, c => { L.border.color = c; changed(); })));
+      b.append(row('Shape', seg(FRAME_SHAPES.map(s => ({ value: s.id, label: s.label })), L.border.shape,
+        val => {
+          L.border.shape = val;
+          // land on a radius that makes the picked shape look like itself
+          if (val === 'round' || val === 'arch') L.border.radius = frameSeedRadius(val, L.w, L.h);
+          changed(); emit('selection');
+        })));
       b.append(unitRow('Width', numInput({ value: (L.border.w ?? 0.3) * MM_TO_PT, step: 0.25, min: 0.1, max: 20,
         onInput: v => { L.border.w = v * PT_TO_MM; changed(); } }), 'pt'));
+      dashControls(b, L.border);
+      if (L.border.shape === 'round' || L.border.shape === 'arch') {
+        b.append(unitRow(L.border.shape === 'arch' ? 'Arch' : 'Corner', numInput({
+          value: frameRadius(L), step: 0.5, min: 0, max: frameMaxRadius(L.border.shape, L.w, L.h),
+          onInput: v => { L.border.radius = v; changed(); } }), 'mm'));
+      }
     });
 
     const gCrop = group('Crop · % of image', b => {
@@ -296,7 +351,7 @@ export function renderInspector() {
       b.append(row('Stroke', checkbox('', L.strokeOn, val => { L.strokeOn = val; changed(); emit('selection'); }),
         colorInput(L.stroke, c => { L.stroke = c; changed(); })));
       b.append(unitRow('Width', numInput({ value: L.strokeW * MM_TO_PT, step: 0.25, min: 0, max: 40, onInput: v => { L.strokeW = v * PT_TO_MM; changed(); } }), 'pt'));
-      b.append(unitRow('Dash', numInput({ value: L.dash || 0, step: 0.5, min: 0, max: 40, onInput: v => { L.dash = v; changed(); } }), 'mm'));
+      dashControls(b, L);
       if (L.type === 'rect') {
         b.append(unitRow('Corner', numInput({ value: L.radius || 0, step: 0.5, min: 0, max: 60, onInput: v => { L.radius = v; changed(); } }), 'mm'));
       }
@@ -308,15 +363,42 @@ export function renderInspector() {
     if (L.headStyle === undefined) L.headStyle = 'triangle';
     if (L.curve === undefined) L.curve = 0;
     body.append(group('Line & arrow', b => {
+      // one starting look: a line is always a line, these add heads / bend / wave to it
+      const styles = h('div', 'chips');
+      for (const [id, label, title] of [
+        ['plain', 'Line', 'Plain line, no head'],
+        ['arrow', 'Arrow', 'Head at the end'],
+        ['both', 'Double', 'Heads at both ends'],
+        ['curve', 'Curved', 'Bend the line'],
+        ['wave', 'Wavy', 'Sine wave along the line'],
+      ]) {
+        const chip = h('button', 'chip', label);
+        chip.title = title;
+        chip.addEventListener('click', () => {
+          pushUndo();
+          applyLinePreset(L, id);
+          changed(); emit('selection'); renderLayers(); draw();
+        });
+        styles.append(chip);
+      }
+      b.append(row('Style', styles));
       b.append(row('Stroke', colorInput(L.stroke, c => { L.stroke = c; changed(); })));
       b.append(unitRow('Width', numInput({ value: L.strokeW * MM_TO_PT, step: 0.25, min: 0, max: 40, onInput: v => { L.strokeW = v * PT_TO_MM; changed(); } }), 'pt'));
-      b.append(unitRow('Dash', numInput({ value: L.dash || 0, step: 0.5, min: 0, max: 40, onInput: v => { L.dash = v; changed(); } }), 'mm'));
+      dashControls(b, L);
       b.append(row('Heads', seg([{ value: 'none', label: 'None' }, { value: 'end', label: 'End' }, { value: 'both', label: 'Both' }], L.arrow,
         val => { L.arrow = val; changed(); emit('selection'); })));
       if (L.arrow && L.arrow !== 'none') {
         b.append(row('Tip', seg(HEAD_STYLES.map(s => ({ value: s.id, label: s.label })), L.headStyle,
           val => { L.headStyle = val; changed(); emit('selection'); })));
         b.append(unitRow('Tip size', numInput({ value: L.head || 2.2, step: 0.25, min: 0.4, max: 20, onInput: v => { L.head = v; changed(); } }), 'mm'));
+        b.append(h('div', 'insp-empty', 'Minimum tip length — the head grows with the stroke width so it never looks flat.'));
+        if (Math.abs(L.wave || 0) > 0.01 || Math.abs(L.curve || 0) > 0.01) {
+          b.append(row('Tip align', seg([
+            { value: 'chord', label: 'Straight' },
+            { value: 'tangent', label: 'Follow path' },
+          ], tipStraight(L) ? 'chord' : 'tangent',
+            v => { L.tipStraight = v === 'chord'; changed(); emit('selection'); })));
+        }
       }
       // bend: drag the diamond on the curve, or type a signed offset in mm
       const bendNum = numInput({ value: L.curve, step: 1, min: -200, max: 200, onInput: v => { L.curve = v; changed(); } });
@@ -338,6 +420,13 @@ export function renderInspector() {
       const bendRow = h('div', 'row');
       bendRow.append(h('label', '', 'Bend mm'), bendNum, h('span', 'unit', 'mm'), straight);
       b.append(bendRow);
+
+      // wave: a sine riding on the path — amplitude here, one cycle per `waveLen` mm
+      b.append(unitRow('Wave', numInput({ value: L.wave || 0, step: 0.5, min: 0, max: 12,
+        onInput: v => { L.wave = v; changed(); } }), 'mm'));
+      b.append(unitRow('Period', numInput({ value: L.waveLen || 8, step: 0.5, min: 1, max: 80,
+        onInput: v => { L.waveLen = v; changed(); } }), 'mm'));
+      b.append(h('div', 'insp-empty', 'Wave > 0 draws a sine that fades into both ends; heads follow it only when Tip align is Follow path.'));
     }));
   }
 
@@ -597,8 +686,15 @@ export function renderInspector() {
       b.append(unitRow('Y', numInput({ value: L.y, step: 0.5, onInput: v => { L.y = v; changed(); }, liveGet: () => L.y }), 'mm'));
       b.append(unitRow('W', numInput({ value: L.w, step: 0.5, min: 0.1, onInput: v => { L.w = v; changed(); }, liveGet: () => L.w }), 'mm'));
       b.append(unitRow('H', numInput({ value: L.h, step: 0.5, min: 0.1, onInput: v => { L.h = v; changed(); }, liveGet: () => L.h }), 'mm'));
-      if (L.type !== 'text' && L.type !== 'label') {
-        b.append(unitRow('Rotate', numInput({ value: L.rot || 0, step: 1, min: -360, max: 360, onInput: v => { L.rot = v; changed(); }, liveGet: () => L.rot }), '°'));
+      if (canRotate(L)) {
+        const rotIn = numInput({ value: L.rot || 0, step: 1, min: -360, max: 360,
+          onInput: v => { L.rot = v; changed(); }, liveGet: () => L.rot });
+        const rotReset = h('button', 'minibtn', '⟲');
+        rotReset.title = 'Reset rotation — or double-click the grip above the selection';
+        rotReset.addEventListener('click', () => { pushUndo(); L.rot = 0; changed(); emit('selection'); draw(); });
+        const rotRow = h('div', 'row');
+        rotRow.append(h('label', '', 'Rotate'), rotIn, h('span', 'unit', '°'), rotReset);
+        b.append(rotRow);
       }
       if (L.type !== 'label') {
         b.append(pair(
@@ -626,10 +722,26 @@ function btn(label, fn) {
   return b;
 }
 
+// Stroke pattern (solid / dotted / dashed / dash-dot) shared by shapes, lines and image frames.
+function dashControls(b, obj) {
+  const cur = obj.dashStyle || ((obj.dash || 0) > 0 ? 'dashed' : 'solid');
+  b.append(row('Pattern', seg(DASH_STYLES.map(d => ({ value: d.id, label: d.label })), cur, v => {
+    obj.dashStyle = v;
+    changed();
+    emit('selection');
+  })));
+  if (cur !== 'solid') {
+    const inp = numInput({ value: obj.dash || 0, step: 0.5, min: 0, max: 40, onInput: v => { obj.dash = v; changed(); } });
+    inp.title = 'Length of one dash in mm — 0 sizes the pattern from the stroke width';
+    b.append(unitRow('Dash', inp, 'mm'));
+  }
+}
+
 function layerTitle(L) {
+  if ((L.type === 'line' || L.type === 'arrow') && L.arrow && L.arrow !== 'none') return 'Arrow';
   const names = {
     image: 'Image', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', arrow: 'Arrow',
-    text: 'Text', label: 'Panel label', scalebar: 'Scale bar',
+    text: 'Text', label: 'Panel label', scalebar: 'Scale bar', callout: 'Callout', svg: 'Icon',
   };
   return names[L.type] || 'Layer';
 }
@@ -667,6 +779,8 @@ export function renderLayers() {
     if (L.type === 'image') {
       const url = thumbUrl(L);
       if (url) thumb.style.backgroundImage = `url(${url})`;
+    } else if (L.type === 'line' || L.type === 'arrow') {
+      thumb.textContent = L.arrow && L.arrow !== 'none' ? '↗' : '╱';
     } else {
       thumb.textContent = TYPE_GLYPH[L.type] || '□';
     }
