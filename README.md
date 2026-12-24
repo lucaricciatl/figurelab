@@ -189,6 +189,9 @@ being squashed, and the sheet is **lit**: every mesh cell takes a Lambert term f
 normal (light from the upper left, ambient floor so the far side stays readable), which is what makes a
 curl read as a cylinder rather than a smear. It composes with the manual deform and the tilt, is drawn through the same mesh, and is
 baked into the layer's raster for SVG and PDF (the raster box samples the surface, so nothing clips).
+**Anchor** picks the edge that must not move — Left / Centre / Right for a Curl or Ripple, Top / Middle /
+Bottom for a Lean — and that edge keeps its place exactly while the rest of the sheet wraps away from it,
+so a deformed panel can stay flush with its neighbour or the page edge.
 Right-click → *Remove bend* flattens it again; one undo step either way.
 
 **Merge into one object** — the Merge button (Layers panel, right-click, or the selection panel) bakes

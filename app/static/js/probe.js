@@ -712,6 +712,24 @@ export async function run() {
       Math.abs(waveBox.w - flatBox.w) < 0.5 && archBox.h < flatBox.h - 1 && Math.abs(wz) > 1,
       { waveW: +waveBox.w.toFixed(2), archH: +archBox.h.toFixed(2), rippleZ: +wz.toFixed(2) });
 
+    // the chosen edge must not move at all
+    const anchors = {};
+    for (const anchor of ['start', 'centre', 'end']) {
+      L.bend = { kind: 'arc', amount: 0.7, anchor };
+      const left = B.bendPoint(L, 0, 0.5), mid = B.bendPoint(L, 0.5, 0.5), right = B.bendPoint(L, 1, 0.5);
+      anchors[anchor] = {
+        left: [+left.x.toFixed(2), +left.z.toFixed(2)],
+        mid: [+mid.x.toFixed(2), +mid.z.toFixed(2)],
+        right: [+right.x.toFixed(2), +right.z.toFixed(2)],
+      };
+    }
+    check('Bend 7 the anchored edge stays exactly where it was',
+      Math.abs(anchors.start.left[0]) < 0.01 && Math.abs(anchors.start.left[1]) < 0.01
+      && Math.abs(anchors.centre.mid[0] - L.w / 2) < 0.01 && Math.abs(anchors.centre.mid[1]) < 0.01
+      && Math.abs(anchors.end.right[0] - L.w) < 0.01 && Math.abs(anchors.end.right[1]) < 0.01,
+      anchors);
+    L.bend = { kind: 'arc', amount: 0.6 };
+
     // a tilt must act on the bent surface in 3D, not on a flat picture of it
     L.bend = { kind: 'arc', amount: 0.6 };
     L.rotY = 0;

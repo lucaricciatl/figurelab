@@ -11,7 +11,7 @@ import {
 import { openFontPicker, weightsFor, splitFamily, fontStack, fonts as fontLib } from './fonts.js';
 import { draw, syncTextMetrics } from './render.js';
 import { enterCrop, applyCrop, cancelCrop, setTool, enterWarp, applyWarp, cancelWarp, applyLinePreset, alignSelection } from './interact.js';
-import { BEND_KINDS, bendCfg, hasBend, canBend } from './bend.js';
+import { BEND_KINDS, bendCfg, hasBend, canBend, bendAnchor } from './bend.js';
 import { thumbUrl, getAsset, placementSize, retintSvgAsset } from './assets.js';
 import { FRAME_SHAPES, frameRadius, frameMaxRadius, frameSeedRadius } from './frame.js';
 import { isWarped } from './warp.js';
@@ -839,6 +839,23 @@ export function renderInspector() {
         b.append(row('Bend', chips));
         b.append(unitRow('Amount', numInput({ value: Math.round(bend.amount * 100), step: 5, min: -100, max: 100,
           onInput: v => { bend.amount = v / 100; changed(); draw(); } }), '%'));
+        // the edge that stays exactly where it is while the rest of the sheet bends or ripples
+        const vertical = bend.kind === 'arch';
+        const anchorNow = bendAnchor(L);
+        const anchors = h('div', 'chips');
+        for (const [id, label] of vertical
+          ? [['start', 'Top'], ['centre', 'Middle'], ['end', 'Bottom']]
+          : [['start', 'Left'], ['centre', 'Centre'], ['end', 'Right']]) {
+          const c = h('button', 'chip' + (anchorNow === id ? ' on' : ''), label);
+          c.title = `Keep the ${label.toLowerCase()} edge fixed`;
+          c.addEventListener('click', () => {
+            pushUndo();
+            bend.anchor = id;
+            changed(); emit('selection'); draw();
+          });
+          anchors.append(c);
+        }
+        b.append(row('Anchor', anchors));
         if (hasBend(L)) b.append(h('div', 'insp-empty', 'Bent layers are drawn and exported through the same projected raster.'));
       }
 

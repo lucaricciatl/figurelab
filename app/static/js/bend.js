@@ -28,38 +28,53 @@ export function bendCamera(L) {
   return 1.3 * Math.max(1e-3, Math.max(Number(L.w) || 1, Number(L.h) || 1));
 }
 
+// Which edge of the layer stays put: 'start' (left / top), 'centre' or 'end' (right / bottom).
+export function bendAnchor(L) {
+  const a = L && L.bend ? L.bend.anchor : null;
+  return a === 'start' || a === 'end' ? a : 'centre';
+}
+
 // Where the point (u,v) of the flat sheet lands, in local millimetres.
 // A positive amount curls the surface away from the viewer, a negative one towards them.
+// The anchored edge keeps its place exactly: it is where the wrap angle is zero.
 export function bendPoint(L, u, v) {
   const w = Math.max(1e-3, Number(L.w) || 1);
   const h = Math.max(1e-3, Number(L.h) || 1);
-  let x = (u - 0.5) * w;
-  let y = (v - 0.5) * h;
-  let z = 0;                                  // out of the page, + towards the viewer
-  if (!hasBend(L)) return { x: x + w / 2, y: y + h / 2, z: 0 };
+  const flatX = u * w, flatY = v * h;
+  if (!hasBend(L)) return { x: flatX, y: flatY, z: 0 };
   const a = Number(L.bend.amount) || 0;       // -1 … 1
   const D = bendCamera(L);
+  const anchor = bendAnchor(L);
+  const sweep = a * Math.PI * 1.0;
+  const sgn = Math.sign(sweep) || 1;
+  const mag = Math.abs(sweep);
+  const kind = L.bend.kind;
 
-  if (L.bend.kind === 'wave') {
-    z = -a * Math.max(w, h) * 0.35 * Math.sin(u * Math.PI * 2);
-  } else if (L.bend.kind === 'arch') {
-    const sweep = a * Math.PI * 1.0;
-    const sgn = Math.sign(sweep) || 1;
-    const R = h / Math.max(1e-6, Math.abs(sweep));
-    const th = (v - 0.5) * Math.abs(sweep);
-    y = R * Math.sin(th);
-    z = -R * (1 - Math.cos(th)) * sgn;
+  let X = flatX, Y = flatY, z = 0;
+  if (kind === 'wave') {
+    // a ripple in depth; the phase follows the anchor so the chosen edge is a node of the sine
+    const phase = anchor === 'start' ? 0 : anchor === 'end' ? 1 : 0.5;
+    z = -a * Math.max(w, h) * 0.35 * Math.sin((u - phase) * Math.PI * 2);
+  } else if (kind === 'arch') {
+    // wrap about the horizontal axis: top / middle / bottom stays put
+    const R = h / Math.max(1e-6, mag);
+    const base = anchor === 'start' ? 0 : anchor === 'end' ? h : h / 2;
+    const t = anchor === 'start' ? v : anchor === 'end' ? v - 1 : v - 0.5;
+    Y = base + R * Math.sin(t * mag);
+    z = -R * (1 - Math.cos(t * mag)) * sgn;
   } else {
-    const sweep = a * Math.PI * 1.0;
-    const sgn = Math.sign(sweep) || 1;
-    const R = w / Math.max(1e-6, Math.abs(sweep));
-    const th = (u - 0.5) * Math.abs(sweep);
-    x = R * Math.sin(th);
-    z = -R * (1 - Math.cos(th)) * sgn;
+    // curl about the vertical axis: left / centre / right stays put
+    const R = w / Math.max(1e-6, mag);
+    const base = anchor === 'start' ? 0 : anchor === 'end' ? w : w / 2;
+    const t = anchor === 'start' ? u : anchor === 'end' ? u - 1 : u - 0.5;
+    X = base + R * Math.sin(t * mag);
+    z = -R * (1 - Math.cos(t * mag)) * sgn;
   }
 
-  const f = D / Math.max(1e-6, D - z);        // pinhole projection: nearer is bigger
-  return { x: x * f + w / 2, y: y * f + h / 2, z };
+  // project about the layer centre: the anchor has z = 0 there, so it does not move at all
+  const cx = X - w / 2, cy = Y - h / 2;
+  const f = D / Math.max(1e-6, D - z);
+  return { x: cx * f + w / 2, y: cy * f + h / 2, z };
 }
 
 // Local bounding box of the bent layer, so the raster and the exports are never clipped.
