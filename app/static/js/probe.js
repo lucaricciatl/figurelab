@@ -635,6 +635,34 @@ export async function run() {
     draw();
   }
 
+  // ---------------------------------------------------------------- the corner control is reachable
+  {
+    const { closeMenu } = await import('./menu.js');
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const one = layerDefaults('rect', { x: 40, y: 34, w: 60, h: 40, fill: '#ffffff', strokeOn: true, name: 'plate' });
+    state.doc.layers.push(one);
+    state.sel = one.id; state.selIds = [one.id];
+    fitPage(); renderLayers(); renderInspector(); draw();
+    closeMenu();
+    const cv = document.querySelector('#cv');
+    const p = docToScreen({ x: one.x + one.w / 2, y: one.y + one.h / 2 });
+    const r = cv.getBoundingClientRect();
+    cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: p.x + r.left, clientY: p.y + r.top, button: 2 }));
+    const menu = document.querySelector('.ctxmenu');
+    const labels = menu ? [...menu.querySelectorAll('button.ctxitem')].map(e => e.textContent.trim()) : [];
+    const round = labels.find(t => /^Round corners/.test(t));
+    // and the inspector really carries the fields
+    const rows = [...document.querySelectorAll('#inspectorBody .row label')].map(l => l.textContent);
+    check('Round 3 the corner control is reachable from the canvas menu and the inspector',
+      !!round && rows.includes('Corner') && rows.includes('Per corner'),
+      { menuEntry: round || null, inspectorRows: rows.filter(t => /Corner/.test(t)) });
+    closeMenu();
+    state.doc.layers = [];
+    state.sel = null; state.selIds = [];
+    draw();
+  }
+
   // ---------------------------------------------------------------- rounded rectangles
   {
     const { shapeCmds, cornerRadii, hasPerCorner } = await import('./cut.js');

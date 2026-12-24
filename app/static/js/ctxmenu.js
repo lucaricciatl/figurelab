@@ -155,6 +155,41 @@ function objectMenuItems(ctx) {
     });
     items.push({ sep: true });
   }
+  const rects = layers.filter(l => l.type === 'rect');
+  if (rects.length) {
+    // the corner radius lives far down the inspector; make it reachable from the canvas too
+    const quick = [[0, 'Sharp corners'], [2, '2 mm'], [4, '4 mm'], [8, '8 mm'], [12, '12 mm']];
+    items.push({
+      label: 'Round corners',
+      title: 'Corner radius in mm for every selected rectangle',
+      sub: () => {
+        const list = [[0, 'Sharp (0 mm)'], [2, '2 mm'], [4, '4 mm'], [8, '8 mm'], [12, '12 mm']]
+          .map(([v, label]) => ({
+            label,
+            action: () => {
+              pushUndo();
+              for (const l of rects) { l.radius = v; l.corners = undefined; }
+              changed(); emit('selection'); renderInspector(); draw();
+              emit('toast', v === 0 ? 'Corners squared' : `Corners rounded ${v} mm`);
+            },
+          }));
+        list.push({ sep: true });
+        list.push({
+          label: 'One corner at a time\u2026',
+          title: 'Opens Fill & stroke, where each corner can be set on its own',
+          action: () => {
+            renderInspector();
+            const rows = [...document.querySelectorAll('#inspectorBody .row')];
+            const cb = rows.find(r => (r.querySelector('label')?.textContent || '') === 'Per corner')?.querySelector('input');
+            if (cb && !cb.checked) cb.click();
+            const el = rows.find(r => (r.querySelector('label')?.textContent || '') === 'Corner');
+            if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          },
+        });
+        return list;
+      },
+    });
+  }
   if (one && one.type === 'image') {
     items.push({ label: 'Crop image\u2026', shortcut: 'C', action: () => { enterCrop(); renderInspector(); draw(); } });
     items.push({ label: 'Deform image\u2026', action: () => { enterWarp(); renderInspector(); draw(); } });
