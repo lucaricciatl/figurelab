@@ -185,7 +185,9 @@ paper: the Bend row (under Rotate) offers **Curl** (wraps left↔right, the ends
 sine in depth across the width) and **Lean** (wraps top↔bottom, the edges lean back), with an **Amount**
 from −100 % to +100 %. The surface really leaves the plane: it is projected through the same pinhole
 camera as the 3D tilt, so the curved part foreshortens and the silhouette curves instead of the picture
-being squashed. It composes with the manual deform and the tilt, is drawn through the same mesh, and is
+being squashed, and the sheet is **lit**: every mesh cell takes a Lambert term from its own surface
+normal (light from the upper left, ambient floor so the far side stays readable), which is what makes a
+curl read as a cylinder rather than a smear. It composes with the manual deform and the tilt, is drawn through the same mesh, and is
 baked into the layer's raster for SVG and PDF (the raster box samples the surface, so nothing clips).
 Right-click → *Remove bend* flattens it again; one undo step either way.
 

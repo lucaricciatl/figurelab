@@ -81,6 +81,27 @@ function triPath(ctx, t, overlap) {
 
 /** Draw `src` (an image or canvas) through the quad, in the layer's local mm coordinates.
  *  `srcRect` selects the source sub-rectangle in source pixels; `quad` is 4 points in mm. */
+// Lambert shading from the surface normal of one mesh triangle: how much of the light from the
+// upper left is lost because the face turned away. `light` is a unit direction in mm space.
+const DEFAULT_LIGHT = [-0.42, -0.55, 0.72];
+
+function shadeAlpha(a, b, c, light) {
+  const ux = b.x - a.x, uy = b.y - a.y, uz = (b.z || 0) - (a.z || 0);
+  const vx = c.x - a.x, vy = c.y - a.y, vz = (c.z || 0) - (a.z || 0);
+  let nx = uy * vz - uz * vy;
+  let ny = uz * vx - ux * vz;
+  let nz = ux * vy - uy * vx;
+  const len = Math.hypot(nx, ny, nz);
+  if (!len) return 0;
+  nx /= len; ny /= len; nz /= len;
+  if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }     // always face the viewer
+  const L = light || DEFAULT_LIGHT;
+  const lam = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+  // ambient keeps the far side readable; the difference between 0.45 and 1.0 is what reads as depth
+  const shade = 0.45 + 0.55 * lam;
+  return Math.min(0.62, 1 - shade);
+}
+
 export function drawWarped(ctx, src, srcRect, quad, opts = {}) {
   const m = squareToQuad(quad);
   return drawMesh(ctx, src, srcRect, (u, v) => mapPoint(m, u, v), opts);
@@ -117,6 +138,22 @@ function drawMesh(ctx, src, srcRect, at, opts = {}) {
         ctx.transform(t.a, t.b, t.c, t.d, t.e, t.f);
         ctx.drawImage(src, 0, 0);
         ctx.restore();
+        // a surface that leaves the page plane catches less light: darken each cell by its normal
+        if (opts.shade) {
+          const alpha = shadeAlpha(dt[0], dt[1], dt[2], opts.light);
+          if (alpha > 0.002) {
+            ctx.save();
+            triPath(ctx, dt, overlap);
+            ctx.clip();
+            ctx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
+            ctx.fillRect(
+              Math.min(dt[0].x, dt[1].x, dt[2].x) - overlap * 2,
+              Math.min(dt[0].y, dt[1].y, dt[2].y) - overlap * 2,
+              Math.abs(dt[0].x - dt[1].x) + Math.abs(dt[1].x - dt[2].x) + overlap * 4,
+              Math.abs(dt[0].y - dt[1].y) + Math.abs(dt[1].y - dt[2].y) + overlap * 4);
+            ctx.restore();
+          }
+        }
       }
     }
   }

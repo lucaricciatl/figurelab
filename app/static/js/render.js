@@ -108,7 +108,7 @@ function paintImage(ctx, L) {
       };
     if (warped) {
       drawMapped(ctx, src, srcRect, layerMesh(L),
-        { subdiv: 24, overlap: 2.6 / Math.max(0.2, scalePxPerMm()) });
+        { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L) });
     } else if (vig) {
       ctx.drawImage(vig, 0, 0, L.w, L.h);
     } else {
@@ -140,11 +140,13 @@ export function layerMesh(L) {
   const m = squareToQuad(layerQuad(L));
   const w = Math.max(1e-3, L.w), h = Math.max(1e-3, L.h);
   // the quad is normalised, the mesh painter wants local millimetres
-  const toLocal = p => ({ x: p.x * w, y: p.y * h });
-  if (!hasBend(L)) return (u, v) => toLocal(mapPoint(m, u, v));
+  const toLocal = (p, z) => ({ x: p.x * w, y: p.y * h, z: z || 0 });
+  if (!hasBend(L)) return (u, v) => toLocal(mapPoint(m, u, v), 0);
   return (u, v) => {
     const b = bendPoint(L, u, v);
-    return toLocal(mapPoint(m, b.x / w, b.y / h));
+    // the depth of the bent sheet is what the shading needs, so it travels with the point
+    const q = mapPoint(m, b.x / w, b.y / h);
+    return toLocal(q, b.z);
   };
 }
 
@@ -463,7 +465,7 @@ export function paintLayer(ctx, L) {
     // a tilted plane is a quad: rasterise the flat layer, then draw it through the projection
     const flat = rasterLayerToCanvas(L, 260);
     drawMapped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
-      { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()) });
+      { subdiv: 28, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L) });
     ctx.restore();
     return;
   }
@@ -1149,7 +1151,7 @@ export function renderDeformedRaster(L, dpi = 150) {
   ctx.translate(-box.x, -box.y);
   const flat = rasterLayerToCanvas(L, dpi);      // the layer itself, undeformed
   drawMapped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
-    { subdiv: 26, overlap: 2.6 / ppm });
+    { subdiv: 28, overlap: 2.6 / ppm, shade: hasBend(L) });
   ctx.restore();
   return { canvas: c, box };
 }
