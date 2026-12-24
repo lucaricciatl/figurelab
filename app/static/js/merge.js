@@ -10,7 +10,11 @@ import { registerAsset } from './assets.js';
 export const MERGE_DPI = 300;
 
 export async function mergeSelection(dpi = MERGE_DPI) {
-  const layers = selLayers().filter(l => l.visible);
+  // paint in page order, not in the order the objects were clicked: the selection list follows the
+  // clicks, so merging it as-is can stack the bottom layer on top of the rest
+  const pageOrder = state.doc.layers.map(l => l.id);
+  const layers = selLayers().filter(l => l.visible)
+    .sort((a, b) => pageOrder.indexOf(a.id) - pageOrder.indexOf(b.id));
   if (!layers.length) return null;
   const b = selectionBounds(layers);
   const ppm = dpi / 25.4;

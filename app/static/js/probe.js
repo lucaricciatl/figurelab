@@ -751,6 +751,25 @@ export async function run() {
     check('Merge 4 undo brings the separate objects back',
       back.length === 2 && back.every(l => l.type !== 'image'), { kinds: back.map(l => l.type) });
 
+    // the stack order must survive the merge, whatever order the objects were picked in
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const lo = layerDefaults('rect', { x: 30, y: 30, w: 60, h: 40, fill: '#d0021b', strokeOn: false, name: 'lo' });
+    const hi = layerDefaults('rect', { x: 55, y: 45, w: 40, h: 30, fill: '#0a5bd2', strokeOn: false, name: 'hi' });
+    state.doc.layers.push(lo, hi);
+    selectMany([hi.id, lo.id], lo.id);             // picked the front one first: the selection is reversed
+    const merged2 = await mergeSelection();
+    const { canvas: mc, box: mb } = (await import('./render.js')).renderDeformedRaster(merged2, 120);
+    const mctx = mc.getContext('2d');
+    const mppm = 120 / 25.4;
+    // page mm -> the merged layer's own raster (the raster box is local to the layer)
+    const at = (x, y) => mctx.getImageData(Math.round((x - merged2.x - mb.x) * mppm), Math.round((y - merged2.y - mb.y) * mppm), 1, 1).data;
+    const inOverlap = at(60, 50);                  // inside both rectangles
+    const onFront = at(85, 55);
+    check('Merge 6 merging keeps the stacking order (the front object stays in front)',
+      inOverlap[2] > inOverlap[0] + 40 && onFront[2] > onFront[0] + 40,
+      { overlapRGB: [inOverlap[0], inOverlap[1], inOverlap[2]] });
+
     // merging a group also drops its record
     state.doc.layers = [];
     state.doc.groups = [];
