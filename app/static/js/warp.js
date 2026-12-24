@@ -85,21 +85,36 @@ function triPath(ctx, t, overlap) {
 // upper left is lost because the face turned away. `light` is a unit direction in mm space.
 const DEFAULT_LIGHT = [-0.42, -0.55, 0.72];
 
-function shadeAlpha(a, b, c, light) {
+function normalOf(a, b, c) {
   const ux = b.x - a.x, uy = b.y - a.y, uz = (b.z || 0) - (a.z || 0);
   const vx = c.x - a.x, vy = c.y - a.y, vz = (c.z || 0) - (a.z || 0);
   let nx = uy * vz - uz * vy;
   let ny = uz * vx - ux * vz;
   let nz = ux * vy - uy * vx;
   const len = Math.hypot(nx, ny, nz);
-  if (!len) return 0;
+  if (!len) return null;
   nx /= len; ny /= len; nz /= len;
-  if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }     // always face the viewer
+  if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+  return { nx, ny, nz };
+}
+
+function specularAlpha(a, b, c, light) {
+  const n = normalOf(a, b, c);
+  if (!n) return 0;
+  const L = light || DEFAULT_LIGHT;
+  const lam = Math.max(0, n.nx * L[0] + n.ny * L[1] + n.nz * L[2]);
+  return Math.min(0.34, Math.pow(lam, 14) * 0.55);
+}
+
+function shadeAlpha(a, b, c, light) {
+  const n = normalOf(a, b, c);
+  if (!n) return 0;
+  const nx = n.nx, ny = n.ny, nz = n.nz;
   const L = light || DEFAULT_LIGHT;
   const lam = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
-  // ambient keeps the far side readable; the difference between 0.45 and 1.0 is what reads as depth
-  const shade = 0.45 + 0.55 * lam;
-  return Math.min(0.62, 1 - shade);
+  // ambient keeps the far side readable; the gap between 0.34 and 1.0 is what reads as depth
+  const shade = 0.34 + 0.66 * lam;
+  return Math.min(0.72, 1 - shade);
 }
 
 export function drawWarped(ctx, src, srcRect, quad, opts = {}) {
@@ -116,11 +131,11 @@ export function drawMapped(ctx, src, srcRect, at, opts = {}) {
 function drawMesh(ctx, src, srcRect, at, opts = {}) {
   const N = Math.max(1, opts.subdiv || 12);
   const sAt = (u, v) => ({ x: srcRect.x + u * srcRect.w, y: srcRect.y + v * srcRect.h });
-  // each cell is nudged outwards a little: without the overlap the antialiased clip edges of
-  // neighbouring triangles leave a visible grid of hairline seams
   // cells are nudged apart by ~1 screen pixel so the antialiased clip edges never leave seams;
   // the caller knows the px/mm ratio, 0.12 mm is only a fallback
   const overlap = opts.overlap ?? 0.12;
+  const shade = !!opts.shade && typeof Path2D === 'function';
+  const outline = shade ? new Path2D() : null;
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       const u0 = i / N, u1 = (i + 1) / N, v0 = j / N, v1 = (j + 1) / N;
@@ -138,25 +153,69 @@ function drawMesh(ctx, src, srcRect, at, opts = {}) {
         ctx.transform(t.a, t.b, t.c, t.d, t.e, t.f);
         ctx.drawImage(src, 0, 0);
         ctx.restore();
-        // a surface that leaves the page plane catches less light: darken each cell by its normal
-        if (opts.shade) {
-          const alpha = shadeAlpha(dt[0], dt[1], dt[2], opts.light);
-          if (alpha > 0.002) {
-            ctx.save();
-            triPath(ctx, dt, overlap);
-            ctx.clip();
-            ctx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`;
-            ctx.fillRect(
-              Math.min(dt[0].x, dt[1].x, dt[2].x) - overlap * 2,
-              Math.min(dt[0].y, dt[1].y, dt[2].y) - overlap * 2,
-              Math.abs(dt[0].x - dt[1].x) + Math.abs(dt[1].x - dt[2].x) + overlap * 4,
-              Math.abs(dt[0].y - dt[1].y) + Math.abs(dt[1].y - dt[2].y) + overlap * 4);
-            ctx.restore();
-          }
-        }
+        if (outline) outline.moveTo(dt[0].x, dt[0].y), outline.lineTo(dt[1].x, dt[1].y), outline.lineTo(dt[2].x, dt[2].y), outline.closePath();
       }
     }
   }
+  // A surface that leaves the page plane catches less light. The shading is painted as one smooth
+  // gradient across the whole silhouette: a per-cell overlay leaves a visible mesh of seams.
+  if (shade) shadeSurface(ctx, outline, at, opts);
+}
+
+function shadeSurface(ctx, outline, at, opts) {
+  const axis = opts.shadeAxis === 'y' ? 'y' : 'x';
+  const S = 48;
+  const pAt = axis === 'y' ? t => at(0.5, t) : t => at(t, 0.5);
+  const eps = 1 / 220;
+  const normalAt = t => {
+    const p = axis === 'y' ? at(0.5, t) : at(t, 0.5);
+    const a = axis === 'y' ? at(0.5, Math.min(1, t + eps)) : at(Math.min(1, t + eps), 0.5);
+    const b = axis === 'y' ? at(0.5, Math.max(0, t - eps)) : at(Math.max(0, t - eps), 0.5);
+    // tangent along the bend, and one across it, give the surface normal
+    const p2 = axis === 'y' ? at(0.5 + eps, t) : at(t, 0.5 + eps);
+    return normalOf3(p, a, b, p2);
+  };
+  const L = opts.light || DEFAULT_LIGHT;
+  const start = pAt(0), endP = pAt(1);
+  if (!start || !endP || Math.hypot(endP.x - start.x, endP.y - start.y) < 1e-6) return;
+
+  const dark = ctx.createLinearGradient(start.x, start.y, endP.x, endP.y);
+  const light = ctx.createLinearGradient(start.x, start.y, endP.x, endP.y);
+  let anyDark = false, anyLight = false;
+  for (let i = 0; i <= S; i++) {
+    const t = i / S;
+    const n = normalAt(t);
+    if (!n) continue;
+    const lam = Math.max(0, n.nx * L[0] + n.ny * L[1] + n.nz * L[2]);
+    // ambient floor keeps the far side readable; the gap to 1 is what reads as depth
+    const a = Math.min(0.72, Math.max(0, 1 - (0.34 + 0.66 * lam)));
+    const s = Math.min(0.34, Math.pow(lam, 14) * 0.55);
+    dark.addColorStop(t, `rgba(0,0,0,${a.toFixed(3)})`);
+    light.addColorStop(t, `rgba(255,255,255,${s.toFixed(3)})`);
+    if (a > 0.01) anyDark = true;
+    if (s > 0.01) anyLight = true;
+  }
+  ctx.save();
+  // fill the silhouette itself: clip() only limits a path, and fill() paints the *current* path,
+  // which would be whichever triangle happened to be traced last
+  ctx.globalCompositeOperation = 'source-atop';
+  if (anyDark) { ctx.fillStyle = dark; ctx.fill(outline); }
+  if (anyLight) { ctx.fillStyle = light; ctx.fill(outline); }
+  ctx.restore();
+}
+
+// Normal of the patch around p, from two tangents on the surface (3D points).
+function normalOf3(p, a, b, c) {
+  const tx = (a.x - b.x), ty = (a.y - b.y), tz = ((a.z || 0) - (b.z || 0));
+  const sx = (c.x - p.x), sy = (c.y - p.y), sz = ((c.z || 0) - (p.z || 0));
+  let nx = ty * sz - tz * sy;
+  let ny = tz * sx - tx * sz;
+  let nz = tx * sy - ty * sx;
+  const len = Math.hypot(nx, ny, nz);
+  if (!len) return null;
+  nx /= len; ny /= len; nz /= len;
+  if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+  return { nx, ny, nz };
 }
 
 // Corners of the layer box, in local mm, for the editor overlay.

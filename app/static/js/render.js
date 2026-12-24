@@ -9,7 +9,7 @@ import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
 import { frameShape, frameCmds, frameRadius, tracePath } from './frame.js';
 import { shapeCmds } from './cut.js';
-import { hasBend, bendPoint, bendBounds, canBend } from './bend.js';
+import { hasBend, bendPoint, bendBounds, canBend, bendAxis } from './bend.js';
 import { isWarped, has3d, isDeformed, layerQuad, warpQuad, quadToLocal, drawWarped, drawMapped, squareToQuad, mapPoint } from './warp.js';
 
 // Frame outline of an image/icon layer, or null when it is a plain rectangle.
@@ -108,7 +108,7 @@ function paintImage(ctx, L) {
       };
     if (warped) {
       drawMapped(ctx, src, srcRect, layerMesh(L),
-        { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L) });
+        { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L), shadeAxis: bendAxis(L) });
     } else if (vig) {
       ctx.drawImage(vig, 0, 0, L.w, L.h);
     } else {
@@ -465,7 +465,7 @@ export function paintLayer(ctx, L) {
     // a tilted plane is a quad: rasterise the flat layer, then draw it through the projection
     const flat = rasterLayerToCanvas(L, 260);
     drawMapped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
-      { subdiv: 28, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L) });
+      { subdiv: 28, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L), shadeAxis: bendAxis(L) });
     ctx.restore();
     return;
   }
@@ -1151,7 +1151,7 @@ export function renderDeformedRaster(L, dpi = 150) {
   ctx.translate(-box.x, -box.y);
   const flat = rasterLayerToCanvas(L, dpi);      // the layer itself, undeformed
   drawMapped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
-    { subdiv: 28, overlap: 2.6 / ppm, shade: hasBend(L) });
+    { subdiv: 28, overlap: 2.6 / ppm, shade: hasBend(L), shadeAxis: bendAxis(L) });
   ctx.restore();
   return { canvas: c, box };
 }

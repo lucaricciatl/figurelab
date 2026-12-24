@@ -23,7 +23,9 @@ export function hasBend(L) {
 
 // Camera distance — the same rule the 3D tilt uses, so a bent layer sits in one consistent space.
 export function bendCamera(L) {
-  return 2.6 * Math.max(1e-3, Math.max(Number(L.w) || 1, Number(L.h) || 1));
+  // a fairly close camera: the foreshortening of the curled part is the whole point of a 3D bend,
+  // and a long lens (2.6×, as the tilt uses) flattens it into something that reads as 2D
+  return 1.3 * Math.max(1e-3, Math.max(Number(L.w) || 1, Number(L.h) || 1));
 }
 
 // Where the point (u,v) of the flat sheet lands, in local millimetres.
@@ -41,14 +43,14 @@ export function bendPoint(L, u, v) {
   if (L.bend.kind === 'wave') {
     z = -a * Math.max(w, h) * 0.35 * Math.sin(u * Math.PI * 2);
   } else if (L.bend.kind === 'arch') {
-    const sweep = a * Math.PI * 0.85;
+    const sweep = a * Math.PI * 1.0;
     const sgn = Math.sign(sweep) || 1;
     const R = h / Math.max(1e-6, Math.abs(sweep));
     const th = (v - 0.5) * Math.abs(sweep);
     y = R * Math.sin(th);
     z = -R * (1 - Math.cos(th)) * sgn;
   } else {
-    const sweep = a * Math.PI * 0.85;
+    const sweep = a * Math.PI * 1.0;
     const sgn = Math.sign(sweep) || 1;
     const R = w / Math.max(1e-6, Math.abs(sweep));
     const th = (u - 0.5) * Math.abs(sweep);
@@ -74,6 +76,11 @@ export function bendBounds(L, steps = 18) {
     }
   }
   return { x: x0, y: y0, w: Math.max(1e-3, x1 - x0), h: Math.max(1e-3, y1 - y0) };
+}
+
+// Which way the light gradient of the bend runs ('y' for a lean, 'x' for a curl or ripple).
+export function bendAxis(L) {
+  return L && L.bend && L.bend.kind === 'arch' ? 'y' : 'x';
 }
 
 export function resetBend(L) {
