@@ -208,7 +208,10 @@ page, zoom 100% and the shortcuts. Escape or a click elsewhere closes it.
 
 **Selecting many, and groups** — shift-click adds or removes an object, and dragging on empty canvas
 drags a band that picks up everything it touches (whole groups included). The inspector switches to a
-selection panel: align the lot to the page, delete it, or **Group** it (`⌘G`); a group selects, moves,
+selection panel: X/Y/W/H, rotate and tilt act on the whole set, **Apply to all** changes opacity, fill,
+stroke, stroke width, dash pattern, bend (kind, amount, anchor) and the per-object tilt on every selected
+object at once (one undo step each), and it can align the lot to the page, delete it, or **Group** it
+(`⌘G`); a group selects, moves,
 duplicates and deletes as one, appears as a single row in the layers panel (expandable with ▸), and
 **Ungroup** (`⇧⌘G`) frees the members again. Dragging an object that is already part of a selection
 moves the whole selection, so a multi-selection behaves like a group without being one.
