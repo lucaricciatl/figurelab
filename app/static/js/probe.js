@@ -3,10 +3,15 @@
 import {
   state, newDoc, layerCenter, layerDefaults, undo, redo, pushUndo, curvePointAt, hitLayer, layerBBox,
   arrowPoints, arrowPolyline, insertArrowPoint, setArrowPoints, wavyPolyline, arrowEndGeometry, tipStraight, gridCfg,
-  figureCfg, applyFigureLineWidth, findLayer, dashArray,
+  figureCfg, applyFigureLineWidth, findLayer, dashArray, canTilt,
+  selectionIds, selectMany, withGroups, groupSelection, ungroupSelection, removeSelection, cutSelection,
+  selectionBounds, selectionGroupId, groupRecord,
 } from './model.js';
-import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry, rotateHandleDoc, headSize, headTrim, trimSegments, drawGrid } from './render.js';
+import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry, rotateHandleDoc, tiltHandleDoc, selectionBox, handleDocPositions, headSize, headTrim, trimSegments, drawGrid } from './render.js';
+import { renderLayers } from './inspector.js';
+import { moveSelectionZ } from './ctxmenu.js';
 import { fitPage, enterCrop, applyCrop, setTool, setLineTool } from './interact.js';
+import { layerQuad, has3d, isDeformed } from './warp.js';
 import { buildSVG } from './export.js';
 import { buildPDF } from './pdf.js';
 import { fonts as fontLib, weightsFor, standardPdfFamily } from './fonts.js';
@@ -531,6 +536,375 @@ export async function run() {
 
     state.doc.layers = [];
     fitPage();                      // leave the view as the next sections expect it
+    draw();
+  }
+
+  // ---------------------------------------------------------------- U. a group is one object
+  {
+    setTool('select');
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const a = layerDefaults('rect', { x: 40, y: 34, w: 34, h: 24, fill: '#dfe7ff', strokeOn: true });
+    const t = layerDefaults('text', { text: 'A', x: 42, y: 62, sizePt: 11 });
+    const b = layerDefaults('ellipse', { x: 92, y: 36, w: 30, h: 26, fill: '#ffe9df', strokeOn: true });
+    state.doc.layers.push(a, t, b);
+    selectMany([a.id, t.id, b.id], b.id);
+    groupSelection('Figure');
+    fitPage(); draw();
+
+    const box = selectionBox();
+    check('U1 the group box carries the eight resize handles',
+      handleDocPositions(box).filter(h => /^(n|s|e|w|nw|ne|se|sw)$/.test(h.id)).length === 8,
+      { handles: handleDocPositions(box).map(h => h.id) });
+
+    // scale from the south-east corner
+    const before = state.doc.layers.map(l => ({ id: l.id, x: l.x, y: l.y, w: l.w, h: l.h, size: l.sizePt || 0 }));
+    const se = handleDocPositions(box).find(h => h.id === 'se');
+    drag(S2D(se.x, se.y), S2D(se.x + 20, se.y + 10));
+    const grown = state.doc.layers;
+    const bounds2 = selectionBounds();
+    check('U2 dragging a corner scales every member',
+      grown.every((l, i) => l.w > before[i].w * 1.05 && l.h > before[i].h * 1.05)
+      && bounds2.w > box.w + 15 && bounds2.h > box.h + 7,
+      { w: +bounds2.w.toFixed(1), was: +box.w.toFixed(1),
+        grown: grown.map((l, i) => [+(l.w / before[i].w).toFixed(2), +(l.h / before[i].h).toFixed(2)]) });
+    check('U3 the text member keeps its type size in proportion',
+      Math.abs((state.doc.layers.find(l => l.type === 'text').sizePt) - 11) > 0.5,
+      { sizePt: +state.doc.layers.find(l => l.type === 'text').sizePt.toFixed(2) });
+
+    // the inspector scales, rotates and tilts the group as a whole
+    const rows = [...document.querySelectorAll('#inspectorBody .row')];
+    const field = label => { const r = rows.find(r2 => r2.querySelector('label') && r2.querySelector('label').textContent === label); return r && r.querySelector('input'); };
+    const setField = (label, v) => { const i = field(label); i.value = String(v); i.dispatchEvent(new Event('input', { bubbles: true })); };
+    const w2 = selectionBounds().w;
+    setField('W', Math.round(w2) + 20);
+    check('U4 the W field scales the whole group',
+      Math.abs(selectionBounds().w - (Math.round(w2) + 20)) < 0.6,
+      { w: +selectionBounds().w.toFixed(2), wanted: Math.round(w2) + 20 });
+
+    setField('Rotate', 30);
+    const rots = state.doc.layers.map(l => +(l.rot || 0).toFixed(2));
+    check('U5 the Rotate field turns every member',
+      rots.every(r => Math.abs(r - 30) < 0.01) && (groupRecord(selectionGroupId()) || {}).rot === 30,
+      { rots, groupRot: (groupRecord(selectionGroupId()) || {}).rot });
+
+    setField('Tilt Y', 20);
+    const tilts = state.doc.layers.map(l => +(l.rotY || 0).toFixed(2));
+    check('U6 the Tilt field tips every member',
+      tilts.every(r => Math.abs(r - 20) < 0.01) && state.doc.layers.every(l => has3d(l)),
+      { tilts });
+
+    // stacking moves the group as one block (a layer below it makes the move meaningful)
+    const under = layerDefaults('rect', { x: 20, y: 100, w: 20, h: 12 });
+    state.doc.layers.push(under);   // a layer above the group, so "bring to front" has work to do
+    const order0 = state.doc.layers.map(l => l.id).join(',');
+    moveSelectionZ('top');
+    const orderTop = state.doc.layers.map(l => l.id).join(',');
+    const membersOnTop = state.doc.layers.slice(-3).every(l => l.gid);
+    check('U7 stacking moves the group as one block',
+      orderTop !== order0 && membersOnTop && state.doc.layers.length === 4,
+      { top: membersOnTop });
+
+    // delete takes the whole group and its record
+    removeSelection();
+    check('U8 deleting the group removes every member and the group record',
+      state.doc.layers.length === 1 && (state.doc.groups || []).length === 0,
+      { layers: state.doc.layers.length, groups: (state.doc.groups || []).length });
+
+    state.doc.layers = [];
+    state.doc.groups = [];
+    draw();
+  }
+
+  // ---------------------------------------------------------------- V. turning a selection as one
+  {
+    setTool('select');                 // earlier sections leave a creation tool armed
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const a = layerDefaults('rect', { x: 30, y: 30, w: 30, h: 22, fill: '#dfe7ff', strokeOn: true });
+    const b = layerDefaults('rect', { x: 75, y: 46, w: 30, h: 22, fill: '#ffe9df', strokeOn: true });
+    const c = layerDefaults('text', { text: 'grp', x: 30, y: 64, sizePt: 10 });
+    state.doc.layers.push(a, b, c);
+    selectMany([a.id, b.id, c.id], c.id);
+    groupSelection('Solid');
+    fitPage(); draw();
+
+    const box = selectionBox();
+    const pivot = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    const before = state.doc.layers.map(l => ({ id: l.id, x: l.x, y: l.y, rot: l.rot || 0 }));
+    const grip = rotateHandleDoc(box);
+    // drag the union grip 90° round the pivot
+    drag(S2D(grip.x, grip.y), S2D(pivot.x + box.h / 2 + 6, pivot.y));
+    const diag = { tool: state.tool, sel: selectionIds().length, box: !!selectionBox(), dragging: state.dragging };
+    const after = state.doc.layers.map(l => findLayer(l.id));
+    const rots = after.map(l => +(l.rot || 0).toFixed(1));
+    check('V1 the rotate grip turns the whole group',
+      rots.every(r => Math.abs(r - rots[0]) < 0.01) && Math.abs(rots[0]) > 45,
+      { rots, diag, pivot: [+pivot.x.toFixed(1), +pivot.y.toFixed(1)] });
+    // centres orbit the group centre at a constant distance
+    const radii = after.map((l, i) => {
+      const d0 = Math.hypot(before[i].x + (l.w || 0) / 2 - pivot.x, before[i].y + (l.h || 0) / 2 - pivot.y);
+      const d1 = Math.hypot(l.x + (l.w || 0) / 2 - pivot.x, l.y + (l.h || 0) / 2 - pivot.y);
+      return Math.abs(d0 - d1);
+    });
+    check('V2 every member keeps its distance from the group centre', radii.every(d => d < 0.02),
+      { drift: radii.map(d => +d.toFixed(3)) });
+
+    // now tip the whole group out of the page
+    const box2 = selectionBox() || box;
+    const tg = tiltHandleDoc(box2);
+    drag(S2D(tg.x, tg.y), S2D(tg.x + 16, tg.y + 5));
+    const tilted = selectionIds().map(id => findLayer(id));
+    const ry = tilted.map(l => +(l.rotY || 0).toFixed(2));
+    const rx = tilted.map(l => +(l.rotX || 0).toFixed(2));
+    check('V3 the 3D grip tips every member by the same angles',
+      tilted.length === 3 && ry.every(v => Math.abs(v - ry[0]) < 0.01) && Math.abs(ry[0]) > 5
+      && rx.every(v => Math.abs(v - rx[0]) < 0.01) && Math.abs(rx[0]) > 1,
+      { rotX: rx, rotY: ry });
+    check('V4 the tilted group still projects through one camera',
+      tilted.every(l => has3d(l)), { tilted: tilted.filter(l => has3d(l)).length });
+
+    // one undo step takes the whole turn back
+    undo();
+    undo();
+    const back = state.doc.layers.map(l => ({ x: +l.x.toFixed(3), y: +l.y.toFixed(3), rot: +(l.rot || 0).toFixed(3) }));
+    check('V5 undo takes the group rotation back in one step',
+      back.every((l, i) => Math.abs(l.x - before[i].x) < 0.001 && Math.abs(l.y - before[i].y) < 0.001 && Math.abs(l.rot - before[i].rot) < 0.001),
+      { back });
+
+    state.doc.layers = [];
+    state.doc.groups = [];
+    draw();
+  }
+
+  // ---------------------------------------------------------------- W. cutting shapes
+  {
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const base = layerDefaults('rect', { x: 30, y: 30, w: 80, h: 55, fill: '#cfd9ff', strokeOn: true, strokeW: 0.8, name: 'base' });
+    const cut = layerDefaults('ellipse', { x: 60, y: 45, w: 26, h: 22, fill: '#fff', strokeOn: true, strokeW: 0.6 });
+    state.doc.layers.push(base, cut);
+    state.sel = null; state.selIds = [];
+    selectMany([base.id, cut.id], cut.id);
+    const n = cutSelection();
+    const hole = (base.cuts || [])[0];
+    check('W1 cutting keeps the base and punches one hole', n === 1 && state.doc.layers.length === 1 && !!hole,
+      hole ? { kind: hole.kind, cx: +hole.cx.toFixed(1), cy: +hole.cy.toFixed(1) } : null);
+    // cutter centre (73, 56) in page mm → (43, 26) in the base's own box
+    check('W2 the hole sits where the cutter was',
+      !!hole && Math.abs(hole.cx - 43) < 0.5 && Math.abs(hole.cy - 26) < 0.5,
+      hole ? { cx: +hole.cx.toFixed(2), cy: +hole.cy.toFixed(2) } : null);
+
+    // a click inside the hole belongs to whatever is behind, not to the cut shape
+    state.sel = null; state.selIds = [];
+    const inHole = hitLayer(base, { x: 73, y: 56 }, 1.2);   // centre of the hole
+    const onBody = hitLayer(base, { x: 38, y: 38 }, 1.2);
+    check('W3 clicks fall through the hole', !inHole && onBody, { inHole, onBody });
+
+    // a rotated cutter keeps its angle
+    const base2 = layerDefaults('rect', { x: 120, y: 30, w: 50, h: 40, fill: '#eef3ff', strokeOn: true });
+    const rotCutter = layerDefaults('rect', { x: 135, y: 40, w: 12, h: 22, rot: 20 });
+    state.doc.layers.push(base2, rotCutter);
+    selectMany([base2.id, rotCutter.id], rotCutter.id);
+    cutSelection();
+    check('W4 a rotated cutter keeps its angle', Math.abs(((base2.cuts || [])[0] || {}).ang - 20) < 0.01,
+      { ang: ((base2.cuts || [])[0] || {}).ang });
+
+    // the same shape reaches SVG and PDF as one even-odd path
+    const svg = buildSVG(200, false);
+    check('W5 the SVG writes one even-odd path with curves',
+      (svg.match(/fill-rule="evenodd"/g) || []).length === 2 && (svg.match(/C /g) || []).length >= 4,
+      { evenodd: (svg.match(/fill-rule="evenodd"/g) || []).length, curves: (svg.match(/C /g) || []).length });
+
+    // undo takes the cut back
+    undo();
+    const restored = state.doc.layers.find(l => l.id === base2.id);
+    check('W6 undo restores the cutter and removes the hole',
+      state.doc.layers.length === 3 && !!restored && !(restored.cuts || []).length,
+      { layers: state.doc.layers.length, cuts: ((restored || {}).cuts || []).length });
+
+    // the layers-panel button does the same job
+    state.doc.layers = [];
+    const g1 = layerDefaults('rect', { x: 20, y: 20, w: 20, h: 14 });
+    const g2 = layerDefaults('rect', { x: 50, y: 20, w: 20, h: 14 });
+    state.doc.layers.push(g1, g2);
+    selectMany([g1.id, g2.id], g2.id);
+    fitPage(); renderLayers(); draw();
+    const gb = document.querySelector('#btnGroup');
+    const enabled = gb && !gb.disabled;
+    gb.click();
+    check('W7 the Layers-header Group button groups the selection',
+      enabled && (state.doc.groups || []).length === 1 && state.doc.layers.every(l => l.gid),
+      { enabled, groups: (state.doc.groups || []).length });
+
+    state.doc.layers = [];
+    state.doc.groups = [];
+    draw();
+  }
+
+  // ---------------------------------------------------------------- Z. context menu
+  {
+    const rclick = (mm) => {
+      const a = abs(S2D(mm.x, mm.y));
+      cv().dispatchEvent(new MouseEvent('contextmenu', { clientX: a.x, clientY: a.y, bubbles: true, cancelable: true }));
+      return document.querySelector('.ctxmenu');
+    };
+    const labels = m => [...m.querySelectorAll('.ctxitem')].map(i => i.querySelector('.ctxlabel').textContent);
+
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const r1 = layerDefaults('rect', { x: 20, y: 20, w: 20, h: 14 });
+    const r2 = layerDefaults('rect', { x: 50, y: 20, w: 20, h: 14 });
+    state.doc.layers.push(r1, r2);
+    state.sel = null; state.selIds = [];
+    fitPage(); draw();
+
+    // right-click an object
+    let m = rclick({ x: 60, y: 27 });
+    const objLabels = m ? labels(m) : [];
+    check('Z1 right-click on an object opens its menu',
+      !!m && objLabels.includes('Duplicate') && objLabels.includes('Delete') && objLabels.includes('Group') && objLabels.includes('Lock'),
+      { items: objLabels.slice(0, 6) });
+    check('Z2 the menu selects what it was opened on', selectionIds().length === 1 && state.sel === r2.id,
+      { sel: state.sel === r2.id });
+
+    // a submenu hangs off Align
+    const alignRow = [...m.querySelectorAll('.ctxitem')].find(i => i.querySelector('.ctxlabel').textContent === 'Align to page');
+    alignRow.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+    const sub = m.querySelector('.ctxlist.sub');
+    check('Z3 Align opens a submenu with the six edges',
+      !!sub && !sub.classList.contains('hidden') && sub.querySelectorAll('.ctxitem').length === 6,
+      { n: sub ? sub.querySelectorAll('.ctxitem').length : 0 });
+
+    // Delete from the menu really deletes
+    [...m.querySelectorAll('.ctxitem')].find(i => i.querySelector('.ctxlabel').textContent === 'Delete').click();
+    check('Z4 Delete in the menu removes the object', state.doc.layers.length === 1 && !document.querySelector('.ctxmenu'),
+      { left: state.doc.layers.length });
+
+    // Escape closes
+    m = rclick({ x: 30, y: 27 });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    check('Z5 Escape closes the menu', !!m && !document.querySelector('.ctxmenu'), { closed: !document.querySelector('.ctxmenu') });
+
+    // empty canvas: creation and view items, with the grid state ticked
+    m = rclick({ x: 150, y: 105 });
+    const canLabels = m ? labels(m) : [];
+    check('Z6 right-click on empty canvas offers creation and view items',
+      canLabels.includes('Add image\u2026') && canLabels.includes('Select all') && canLabels.includes('Fit page'),
+      { items: canLabels.slice(0, 4) });
+    const gridRow = [...m.querySelectorAll('.ctxitem')].find(i => i.querySelector('.ctxlabel').textContent === 'Grid');
+    check('Z7 menu items show their state', !!gridRow && gridRow.querySelector('.ctxmark').textContent === (gridCfg().on ? '\u2713' : ''),
+      { mark: gridRow ? gridRow.querySelector('.ctxmark').textContent : '?' });
+
+    // and creating from the menu lands a layer at the click point
+    [...m.querySelectorAll('.ctxitem')].find(i => i.querySelector('.ctxlabel').textContent === 'Ellipse here').click();
+    const made = state.doc.layers.find(l => l.type === 'ellipse');
+    check('Z8 creating from the menu puts the object at the click point',
+      !!made && Math.abs((made.x + made.w / 2) - 150) < 1 && Math.abs((made.y + made.h / 2) - 105) < 1,
+      made ? { cx: +(made.x + made.w / 2).toFixed(1), cy: +(made.y + made.h / 2).toFixed(1) } : null);
+
+    state.doc.layers = [];
+    draw();
+  }
+
+  // ---------------------------------------------------------------- Y. multi-select + groups
+  {
+    state.doc.layers = [];
+    const mk = (x, y, n) => layerDefaults('rect', { x, y, w: 20, h: 14, name: n });
+    state.doc.layers.push(mk(20, 20, 'A'), mk(50, 20, 'B'), mk(80, 20, 'C'));
+    state.sel = null; state.selIds = []; fitPage(); draw();
+
+    // shift-click a second layer
+    state.sel = state.doc.layers[0].id; state.selIds = [state.doc.layers[0].id];
+    selectMany([state.doc.layers[0].id, state.doc.layers[1].id], state.doc.layers[1].id);
+    check('Y1 shift-click builds a multi-selection', selectionIds().length === 2,
+      { n: selectionIds().length });
+
+    // the band selects everything it touches
+    state.sel = null; state.selIds = []; draw();
+    drag(S2D(10, 40), S2D(105, 12));
+    check('Y2 a selection band picks up the objects it covers', selectionIds().length === 3,
+      { n: selectionIds().length });
+
+    // moving one moves the whole selection
+    const before = state.doc.layers.map(l => [l.x, l.y]);
+    drag(S2D(60, 27), S2D(70, 37));
+    const moved = state.doc.layers.map((l, i) => [l.x - before[i][0], l.y - before[i][1]]);
+    check('Y3 dragging one object moves the whole selection',
+      moved.every(m => Math.abs(m[0] - moved[0][0]) < 1e-6 && Math.abs(m[1] - moved[0][1]) < 1e-6) && moved[0][0] > 1,
+      { deltas: moved.map(m => [+m[0].toFixed(1), +m[1].toFixed(1)]) });
+
+    // group, then a click on any member selects all of them
+    const g = groupSelection('Pair');
+    check('Y4 grouping keeps the members together', !!g && state.doc.layers.every(l => l.gid === g.id),
+      { members: state.doc.layers.filter(l => l.gid).length });
+    state.sel = null; state.selIds = []; state.doc.layers.forEach(l => { l.gid = l.gid; }); draw();
+    selectMany(withGroups([state.doc.layers[1].id]), state.doc.layers[1].id);
+    check('Y5 clicking one member selects the whole group', selectionIds().length === 3,
+      { n: selectionIds().length });
+
+    // undo/redo of the grouping
+    undo();
+    check('Y6 grouping is undoable', !state.doc.layers.some(l => l.gid) && (state.doc.groups || []).length === 0,
+      { groups: (state.doc.groups || []).length });
+    redo();
+
+    // ungroup
+    state.selIds = state.doc.layers.map(l => l.id);
+    ungroupSelection();
+    check('Y7 ungrouping leaves the objects selected and free', !state.doc.layers.some(l => l.gid) && selectionIds().length === 3,
+      { n: selectionIds().length });
+
+    // deleting the selection removes all of it
+    removeSelection();
+    check('Y8 deleting a selection removes every member', state.doc.layers.length === 0, { left: state.doc.layers.length });
+    undo();
+    check('Y9 the delete is one undo step', state.doc.layers.length === 3, { back: state.doc.layers.length });
+
+    state.doc.layers = [];
+    draw();
+  }
+
+  // ---------------------------------------------------------------- X. 3D tilt
+  {
+    state.doc.layers = [];
+    const flat = layerDefaults('rect', { x: 20, y: 20, w: 60, h: 40 });
+    const yTilt = { ...flat, rotY: 45 };
+    const xTilt = { ...flat, rotX: 40 };
+    const q0 = layerQuad(flat), qy = layerQuad(yTilt), qx = layerQuad(xTilt);
+    const width = q => Math.max(...q.map(p => p.x)) - Math.min(...q.map(p => p.x));
+
+    check('X1 a Y tilt narrows the projected plane', width(qy) < 0.85 && width(q0) > 0.99,
+      { flat: +width(q0).toFixed(3), tilted: +width(qy).toFixed(3) });
+    const topW = Math.abs(qx[1].x - qx[0].x), botW = Math.abs(qx[2].x - qx[3].x);
+    check('X2 an X tilt turns the plane into a trapezoid', botW > topW * 1.08,
+      { top: +topW.toFixed(3), bottom: +botW.toFixed(3) });
+    check('X3 the tilt composes with a manual deform',
+      JSON.stringify(layerQuad({ ...yTilt, quad: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })) === JSON.stringify(qy),
+      { same: true });
+    check('X4 only flat layers can tilt', canTilt(flat) && !canTilt(layerDefaults('line')) && !canTilt(layerDefaults('arrow')),
+      { rect: canTilt(flat), line: canTilt({ type: 'line' }) });
+
+    // the grip drags the tilt
+    state.doc.layers.push({ ...flat, id: 'tilt1', rotX: 0, rotY: 0 });
+    const T1 = findLayer('tilt1');
+    state.sel = T1.id; fitPage(); draw();
+    const gp = docToScreen(tiltHandleDoc(T1));
+    pointer('pointerdown', gp);
+    for (let i = 1; i <= 6; i++) pointer('pointermove', { x: gp.x + 40 * i / 6, y: gp.y + 20 * i / 6 });
+    pointer('pointerup', { x: gp.x + 40, y: gp.y + 20 });
+    check('X5 the 3D grip turns the layer', Math.abs(T1.rotY) > 5 && Math.abs(T1.rotX) > 5,
+      { rotX: +T1.rotX.toFixed(1), rotY: +T1.rotY.toFixed(1) });
+
+    // exports carry the projection as a raster
+    state.doc.layers = [{ ...flat, rotY: 40 }];
+    draw();
+    const tiltSvg = buildSVG(200, false);
+    check('X6 a tilted shape exports as a projected raster',
+      (tiltSvg.match(/<image /g) || []).length === 1 && /preserveAspectRatio="none"/.test(tiltSvg),
+      { images: (tiltSvg.match(/<image /g) || []).length });
+
+    state.doc.layers = [];
     draw();
   }
 

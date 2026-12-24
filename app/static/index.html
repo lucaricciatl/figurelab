@@ -13,7 +13,7 @@
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/static/icon.svg" />
 <title>FigureLab — scientific figure editor</title>
-<link rel="stylesheet" href="/static/css/app.css?v=0.4.2" />
+<link rel="stylesheet" href="/static/css/app.css?v=0.4.9" />
 </head>
 <body data-view="gallery">
 
@@ -144,6 +144,9 @@
         <span>Layers</span>
         <span id="layerCount" class="count">0</span>
         <div class="spacer"></div>
+        <button id="btnGroup" class="minibtn" title="Group the selection (Ctrl/⌘+G)" disabled>⧈</button>
+        <button id="btnUngroup" class="minibtn" title="Ungroup (Ctrl/⌘+Shift+G)" disabled>⧅</button>
+        <button id="btnCut" class="minibtn" title="Cut the top shape out of the one below (minus front)" disabled>✂</button>
         <button id="btnDupe" class="minibtn" title="Duplicate (⌘D)">⧉</button>
         <button id="btnLayerUp" class="minibtn" title="Bring forward (])">↑</button>
         <button id="btnLayerDown" class="minibtn" title="Send backward ([)">↓</button>
@@ -290,6 +293,13 @@
       <div><kbd>Arrows</kbd><span>nudge (Shift = 1 mm)</span></div>
       <div><kbd>G</kbd><span>snapping on / off (Alt during a drag = ignore snap)</span></div>
       <div><kbd>⇧G</kbd><span>grid on / off</span></div>
+      <div><kbd>3D</kbd><span>drag the square grip next to the rotate grip to tilt the layer out of the page</span></div>
+      <div><kbd>⇧click</kbd><span>add or remove an object from the selection</span></div>
+      <div><kbd>drag</kbd><span>on empty canvas: select everything the band touches</span></div>
+      <div><kbd>⌘G</kbd><span>group the selection · ⇧⌘G ungroups</span></div>
+      <div><kbd>group</kbd><span>a selection is one object: corner handles resize it, the round grip rotates it, the square grip tilts it in 3D</span></div>
+      <div><kbd>right-click</kbd><span>menu for the object under the cursor, or for the page on empty canvas</span></div>
+      <div><kbd>✂</kbd><span>cut: select two shapes and press ✂ — the top one is cut out of the one below</span></div>
       <div><kbd>Touch</kbd><span>one finger moves, two fingers pinch to zoom and pan</span></div>
       <div><kbd>☰</kbd><span>on a phone: layers &amp; properties drawer</span></div>
       <div><kbd>Alt drag</kbd><span>pan with any tool</span></div>
@@ -307,6 +317,6 @@
   <button id="btnReloadNow" class="btn accent">Reload</button>
 </div>
 
-<script type="module" src="/static/js/main.js?v=0.4.2"></script>
+<script type="module" src="/static/js/main.js?v=0.4.9"></script>
 </body>
 </html>

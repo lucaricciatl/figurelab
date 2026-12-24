@@ -2,11 +2,12 @@
 // embedded raster images. No dependencies. Text stays vector when it only uses Latin-1 plus
 // Greek (Greek goes through the built-in Symbol font); any other glyph falls back to a
 // 600-dpi raster of that layer, so nothing is silently dropped.
-import { state, PT_TO_MM, arrowSegments, effWeight, arrowEndGeometry, tipStraight, dashArray } from './model.js';
+import { state, PT_TO_MM, arrowSegments, effWeight, arrowEndGeometry, tipStraight, dashArray, layerCenter } from './model.js';
 import { layoutRich, SCRIPT } from './richtext.js';
-import { headGeometry, rasterLayerToCanvas, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
+import { headGeometry, rasterLayerToCanvas, renderDeformedRaster, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
 import { shiftCmds } from './frame.js';
-import { isWarped } from './warp.js';
+import { isWarped, isDeformed, has3d } from './warp.js';
+import { shapeCmds } from './cut.js';
 import { standardPdfFamily } from './fonts.js';
 
 const K = 72 / 25.4;                 // mm -> pt
@@ -188,15 +189,15 @@ class Page {
     if (alpha < 1 || (blend && blend !== 'normal')) this.raw(`/GS${this.gs(alpha, blend)} gs`);
   }
 
-  paint({ fill, stroke, lw = 0, dash = 0 }) {
+  paint({ fill, stroke, lw = 0, dash = 0, evenOdd = false }) {
     const arr = Array.isArray(dash) ? dash : (dash > 0 ? [dash, dash * 0.8] : []);
     this.raw(arr.length ? `[${arr.map(v => num(pt(v))).join(' ')}] 0 d` : '[] 0 d');
     // a dot is a zero-length dash: round caps make it a disc, as on the canvas
     this.raw(arr.some(v => v <= 0.2) ? '1 J' : '0 J');
     if (fill && stroke) {
-      this.raw(`${this.col(fill)} rg ${this.col(stroke)} RG ${num(pt(lw))} w B`);
+      this.raw(`${this.col(fill)} rg ${this.col(stroke)} RG ${num(pt(lw))} w B${evenOdd ? '*' : ''}`);
     } else if (fill) {
-      this.raw(`${this.col(fill)} rg f`);
+      this.raw(`${this.col(fill)} rg f${evenOdd ? '*' : ''}`);
     } else if (stroke) {
       this.raw(`${this.col(stroke)} RG ${num(pt(lw))} w S`);
     }
@@ -289,7 +290,7 @@ class Page {
   // A closed outline built from frame commands (M / L / C / Z) in mm page coordinates.
   // `rot` rotates about (cx, cy) with the same matrix Page.image uses, so a frame and the
   // raster image inside it stay aligned.
-  cmdsPath(cmds, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1, blend = null, rot = 0, cx = 0, cy = 0 } = {}) {
+  cmdsPath(cmds, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1, blend = null, rot = 0, cx = 0, cy = 0, evenOdd = false } = {}) {
     this.save();
     this.applyGs(alpha, blend);
     if (rot) {
@@ -309,7 +310,7 @@ class Page {
           `${num(this.X(c.x))} ${num(this.Y(c.y))} c`);
       } else if (c.t === 'Z') this.raw('h');
     }
-    this.paint({ fill, stroke, lw, dash });
+    this.paint({ fill, stroke, lw, dash, evenOdd });
     this.restore();
   }
 
@@ -326,8 +327,7 @@ class Page {
 }
 
 // ---------------------------------------------------------------- raster helper
-async function rasterOf(L, dpi, box = null) {
-  const c = rasterLayerToCanvas(L, dpi, box);
+function rasterRecord(c) {
   let alpha = null;
   try {
     const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -341,6 +341,10 @@ async function rasterOf(L, dpi, box = null) {
   } catch (_) { /* tainted canvas: skip the mask */ }
   const jpeg = bytesFromBase64(c.toDataURL('image/jpeg', 0.94).split(',')[1]);
   return { jpeg, w: c.width, h: c.height, alpha, canvas: c };
+}
+
+async function rasterOf(L, dpi, box = null) {
+  return rasterRecord(rasterLayerToCanvas(L, dpi, box));
 }
 
 // ---------------------------------------------------------------- main
@@ -360,19 +364,37 @@ export async function buildPDF(opts = {}) {
     if (!L.visible) continue;
     const alpha = L.opacity ?? 1;
     const blend = L.blend && L.blend !== 'normal' ? L.blend : null;
+    if (has3d(L) && L.type !== 'image') {
+      const { canvas, box } = renderDeformedRaster(L, dpi);
+      const r = rasterRecord(canvas);
+      images.push({ name: `Im${images.length + 1}`, ...r });
+      page.image(images[images.length - 1].name, box.w, box.h,
+        L.x + box.x + box.w / 2, L.y + box.y + box.h / 2, L.rot, alpha, blend);
+      continue;
+    }
     switch (L.type) {
-      case 'rect':
+      case 'rect': case 'ellipse': {
+        if (Array.isArray(L.cuts) && L.cuts.length) {
+          const c = layerCenter(L);
+          page.cmdsPath(shiftCmds(shapeCmds(L), L.x, L.y), {
+            fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
+            lw: L.strokeW, dash: dashArray(L), alpha, blend, rot: L.rot, cx: c.x, cy: c.y, evenOdd: true,
+          });
+          break;
+        }
+        if (L.type === 'ellipse') {
+          page.ellipse(L.x + L.w / 2, L.y + L.h / 2, L.w / 2, L.h / 2, {
+            fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
+            lw: L.strokeW, dash: dashArray(L), alpha, blend,
+          });
+          break;
+        }
         page.rect(L.x, L.y, L.w, L.h, {
           fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
           lw: L.strokeW, dash: dashArray(L), radius: L.radius, alpha, blend,
         });
         break;
-      case 'ellipse':
-        page.ellipse(L.x + L.w / 2, L.y + L.h / 2, L.w / 2, L.h / 2, {
-          fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
-          lw: L.strokeW, dash: dashArray(L), alpha, blend,
-        });
-        break;
+      }
       case 'line': case 'arrow': {
         const hasEndW = L.arrow === 'end' || L.arrow === 'both';
         const hasStartW = L.arrow === 'start' || L.arrow === 'both';
@@ -523,7 +545,9 @@ export async function buildPDF(opts = {}) {
       }
       case 'image': case 'svg': {
         const box = L.type === 'image' ? layerRasterBox(L) : null;
-        const r = await rasterOf(L, dpi, box);
+        const r = isDeformed(L) && L.type === 'image'
+          ? rasterRecord(renderDeformedRaster(L, dpi).canvas)
+          : await rasterOf(L, dpi, box);
         images.push({ name: `Im${images.length + 1}`, ...r });
         const bx = box || { x: 0, y: 0, w: L.w, h: L.h };
         page.image(images[images.length - 1].name, bx.w, bx.h,

@@ -160,6 +160,44 @@ is never exported.
 width every new line and shape starts with, and **Apply to all shapes** stamps it on every stroked
 layer at once (undoable). Per-layer Width still overrides it for a single shape.
 
+**A group is one object** — a group (or any multi-selection) gets the same treatment as a single layer:
+one box around all of it with the eight resize handles (dragging a corner or edge scales every member —
+geometry, images and type sizes together), the round grip that rotates the lot and the square grip that
+tips it out of the page, plus X / Y / W / H / Rotate / Tilt X / Tilt Y in the inspector. Duplicate,
+delete, lock, nudge, align and the stacking moves all act on the group as a block, and one undo takes
+the whole thing back. the round grip rotates everything about the centre of the
+selection (Shift snaps to 15°, and every member keeps its distance from the centre), the square grip
+tips the whole selection out of the page — one camera for the group, one pair of angles for every
+member, so the members foreshorten together instead of each rotating on its own.
+
+**Grouping and cutting** — the Layers header carries the three buttons that were only in menus before:
+**⧈ Group** (enabled once two or more objects are selected), **⧅ Ungroup**, and **✂ Cut**. Cutting takes
+a rectangle or an ellipse and punches it out of another one: select both (the top one is the cutter —
+"minus front"), press ✂ or right-click → *Cut out the front shape*. For a single shape, right-click →
+*Cut with shape…* and then click the cutter. Holes are real holes — they follow the base when it moves
+or rotates, clicks fall through them, and they reach SVG and PDF as one even-odd path, so nothing is
+rasterised. Ctrl/⌘+Z takes a cut back.
+
+**Right-click menu** — right-clicking an object (on the canvas or in the layers panel) opens a menu for
+it: duplicate, delete, group/ungroup, the four stacking moves, align to page, crop or deform an image,
+edit a text, reset a deform, flatten a 3D tilt, lock. Right-clicking empty canvas offers the ways to
+create something where you clicked, select all, the grid and snapping switches (ticked when on), fit
+page, zoom 100% and the shortcuts. Escape or a click elsewhere closes it.
+
+**Selecting many, and groups** — shift-click adds or removes an object, and dragging on empty canvas
+drags a band that picks up everything it touches (whole groups included). The inspector switches to a
+selection panel: align the lot to the page, delete it, or **Group** it (`⌘G`); a group selects, moves,
+duplicates and deletes as one, appears as a single row in the layers panel (expandable with ▸), and
+**Ungroup** (`⇧⌘G`) frees the members again. Dragging an object that is already part of a selection
+moves the whole selection, so a multi-selection behaves like a group without being one.
+
+**3D tilt** — images, shapes, text, labels, callouts and icons can be turned out of the page plane:
+drag the square grip that sits next to the rotate grip (horizontal drag turns about the vertical
+axis, vertical about the horizontal, Shift snaps to 15°, double-click flattens it again) or type
+Tilt X / Tilt Y in Position & size (limited to ±89°). A rotated plane is a quad, so the layer is
+projected with real perspective, composes with the manual deform, and reaches SVG and PDF as a
+projected raster in its own box. Lines and arrows keep to the plane.
+
 **Stroke patterns** — every line, arrow, rectangle, ellipse and image frame has a Pattern in the
 inspector: Solid, Dotted, Dashed or Dash-dot. Dash sets one dash length in mm (0 sizes the pattern
 from the stroke width, so a 2 pt line gets proportionally longer dashes); dotted strokes are round

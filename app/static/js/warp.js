@@ -87,6 +87,8 @@ export function drawWarped(ctx, src, srcRect, quad, opts = {}) {
   const sAt = (u, v) => ({ x: srcRect.x + u * srcRect.w, y: srcRect.y + v * srcRect.h });
   // each cell is nudged outwards a little: without the overlap the antialiased clip edges of
   // neighbouring triangles leave a visible grid of hairline seams
+  // cells are nudged apart by ~1 screen pixel so the antialiased clip edges never leave seams;
+  // the caller knows the px/mm ratio, 0.12 mm is only a fallback
   const overlap = opts.overlap ?? 0.12;
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
@@ -113,4 +115,48 @@ export function drawWarped(ctx, src, srcRect, quad, opts = {}) {
 // Corners of the layer box, in local mm, for the editor overlay.
 export function quadToLocal(q, w, h) {
   return q.map(p => ({ x: p.x * w, y: p.y * h }));
+}
+
+// ------------------------------------------------------------------ 3D tilt
+// The layer is treated as a flat plane that can be turned about its horizontal (X) and vertical
+// (Y) axis and seen by a simple pinhole camera. A rotated plane projects to a quad, so the same
+// projective machinery that renders a manual deform renders the tilt — no 3D pipeline needed.
+export function has3d(L) {
+  return !!L && (Math.abs(Number(L.rotX) || 0) > 0.01 || Math.abs(Number(L.rotY) || 0) > 0.01);
+}
+
+export function tiltQuad(L) {
+  const w = Math.max(1e-3, Number(L.w) || 1);
+  const h = Math.max(1e-3, Number(L.h) || 1);
+  const ax = (Number(L.rotX) || 0) * Math.PI / 180;
+  const ay = (Number(L.rotY) || 0) * Math.PI / 180;
+  const D = 2.6 * Math.max(w, h);          // camera distance: ~45° of tilt looks natural
+  const cosX = Math.cos(ax), sinX = Math.sin(ax);
+  const cosY = Math.cos(ay), sinY = Math.sin(ay);
+  const corners = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+  return corners.map(([x0, y0]) => {
+    const y1 = y0 * cosX;                  // rotate about X (the plane starts at z = 0)
+    const z1 = y0 * sinX;
+    const x2 = x0 * cosY + z1 * sinY;      // then about Y
+    const z2 = -x0 * sinY + z1 * cosY;
+    const f = D / Math.max(1e-6, D - z2);
+    return { x: (x2 * f) / w + 0.5, y: (y1 * f) / h + 0.5 };
+  });
+}
+
+// The quad that is actually drawn: the manual deform, with the 3D tilt applied on top.
+export function layerQuad(L) {
+  const base = warpQuad(L);
+  if (!has3d(L)) return base;
+  const m = squareToQuad(base);
+  return tiltQuad(L).map(p => mapPoint(m, p.x, p.y));
+}
+
+export function isDeformed(L) {
+  return has3d(L) || isWarped(L);
+}
+
+export function resetTilt(L) {
+  L.rotX = 0;
+  L.rotY = 0;
 }

@@ -1,7 +1,8 @@
 // Boot, routing (gallery <-> editor), toolbar wiring, keyboard, drag & drop.
 import {
   state, newDoc, uid, on, emit, pushUndo, undo, redo, serializeDoc, selLayer,
-  removeLayer, duplicateLayer, select, changed, toast, flushAutosave, startAutosave, hasPendingAutosave,
+  removeLayer, removeSelection, duplicateLayer, select, selectMany, selectionIds, selLayers,
+  groupSelection, ungroupSelection, changed, toast, flushAutosave, startAutosave, hasPendingAutosave,
   gridCfg,
 } from './model.js';
 import { registerAsset, assetFromFile, placementSize, thumbUrl } from './assets.js';
@@ -15,12 +16,13 @@ import {
 import { renderInspector, renderLayers, wireLayerPanel, refreshLive } from './inspector.js';
 import { buildSVG, exportFigure, exportDimensions } from './export.js';
 import { openSymbols, openIcons, wireSymbols, importSvgFromFile } from './symbols.js';
+import { wireContextMenu, selectAllLayers, duplicateSelection, deleteSelection } from './ctxmenu.js';
 import { loadFonts, wireFontPicker, fonts as fontLib } from './fonts.js';
 import { showModal, hideModal, modalOpen, askTitle, askConfirm } from './modal.js';
 import { gallery, wireGallery, showGallery, refresh as refreshGallery, setGalleryNav } from './gallery.js';
 import * as io from './io.js';
 
-const BUILD = '0.4.2';
+const BUILD = '0.4.9';
 const $ = s => document.querySelector(s);
 
 const ui = {
@@ -222,6 +224,15 @@ function wireTopbar() {
   $('#btnSnap').addEventListener('click', () => toggleSnap());
   $('#btnGrid').addEventListener('click', () => toggleGrid());
   wireSideDrawer();
+  wireContextMenu($('#cv'), {
+    openImages: () => openImagesDialog(),
+    gridOn: () => gridCfg().on,
+    toggleGrid: () => toggleGrid(),
+    toggleSnap: () => toggleSnap(),
+    fitPage: () => { fitPage(); updateZoomLabel(); },
+    zoom100: () => { setZoom(1); updateZoomLabel(); },
+    help: () => showModal('helpModal'),
+  });
   watchBuild();
   $('#btnExport').addEventListener('click', openExportModal);
   $('#btnHelp').addEventListener('click', () => showModal('helpModal'));
@@ -494,7 +505,31 @@ function onKeyDown(e) {
   }
   if (mod && e.key.toLowerCase() === 'd') {
     e.preventDefault();
-    if (state.sel) { duplicateLayer(state.sel); renderLayers(); renderInspector(); draw(); }
+    const ids = selectionIds();
+    if (ids.length === 1) duplicateLayer(ids[0]);
+    else if (ids.length > 1) {
+      pushUndo();
+      const copies = ids.map(id => duplicateLayer(id, { noUndo: true })).filter(Boolean);
+      if (copies.length) selectMany(copies.map(c => c.id), copies[copies.length - 1].id);
+    }
+    renderLayers(); renderInspector(); draw();
+    return;
+  }
+  if (mod && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    selectAllLayers();
+    return;
+  }
+  if (mod && e.key.toLowerCase() === 'g') {
+    e.preventDefault();
+    if (e.shiftKey) {
+      const n = ungroupSelection();
+      toast(n ? 'Ungrouped' : 'Nothing to ungroup');
+    } else {
+      const g = groupSelection();
+      toast(g ? `Grouped ${selectionIds().length} objects` : 'Select two or more objects to group');
+    }
+    renderLayers(); renderInspector(); draw();
     return;
   }
   if (mod) return;
@@ -520,7 +555,7 @@ function onKeyDown(e) {
   if (e.key === 'Enter' && state.cropEdit) { applyCrop(); renderInspector(); return; }
   if ((e.key === 'Backspace' || e.key === 'Delete') && state.sel) {
     e.preventDefault();
-    removeLayer(state.sel); renderLayers(); renderInspector(); draw(); return;
+    removeSelection(); renderLayers(); renderInspector(); draw(); return;
   }
   if (e.key === ']' && state.sel) {
     const i = state.doc.layers.findIndex(l => l.id === state.sel);

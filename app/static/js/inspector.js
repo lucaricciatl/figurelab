@@ -2,12 +2,15 @@
 import {
   state, selLayer, select, changed, pushUndo, emit, removeLayer,
   duplicateLayer, moveLayer, setLayerOrder, PT_TO_MM, MM_TO_PT, BLENDS, HEAD_STYLES,
-  addLayer, layerDefaults, arrowPoints, setArrowPoints, effWeight, canRotate, tipStraight, gridCfg,
+  addLayer, layerDefaults, arrowPoints, setArrowPoints, effWeight, canRotate, canTilt, tipStraight, gridCfg,
+  selectionIds, selLayers, isSelected, selectMany, withGroups, groupOf, groupMembers, groupSelection, ungroupSelection, removeSelection,
+  selectionBounds, selectionCenter, selectionGroupId, groupRecord, snapshotLayer, rotateSelectionBy, tiltSelectionBy,
+  moveSelectionBy, scaleLayerBetween, tiltDistance,
   figureCfg, applyFigureLineWidth, DASH_STYLES,
 } from './model.js';
 import { openFontPicker, weightsFor, splitFamily, fontStack, fonts as fontLib } from './fonts.js';
 import { draw, syncTextMetrics } from './render.js';
-import { enterCrop, applyCrop, cancelCrop, setTool, enterWarp, applyWarp, cancelWarp, applyLinePreset } from './interact.js';
+import { enterCrop, applyCrop, cancelCrop, setTool, enterWarp, applyWarp, cancelWarp, applyLinePreset, alignSelection } from './interact.js';
 import { thumbUrl, getAsset, placementSize, retintSvgAsset } from './assets.js';
 import { FRAME_SHAPES, frameRadius, frameMaxRadius, frameSeedRadius } from './frame.js';
 import { isWarped } from './warp.js';
@@ -34,6 +37,9 @@ export function refreshLive() {
     }
   }
 }
+
+// which groups are expanded in the layers panel
+state.expandedGroups = state.expandedGroups || new Set();
 
 // ------------------------------------------------------------------ controls
 function numInput(opts) {
@@ -171,6 +177,8 @@ export function renderInspector() {
     syncCropButtons(false);
     body.append(h('div', 'insp-empty',
       'Nothing selected. Click an image or shape, or pick a tool on the left and drag on the page.'));
+    body.append(h('div', 'insp-empty',
+      'Shift-click or drag a band to select several objects — then Group them (button in the Layers header, right-click or Ctrl/⌘+G), or Cut one shape out of another (✂).'));
     const page = group('Page', b => {
       b.append(
         unitRow('Width', numInput({ value: state.doc.widthMm, step: 1, min: 10, max: 500, onInput: v => { state.doc.widthMm = v; emit('page'); draw(); } }), 'mm'),
@@ -198,6 +206,100 @@ export function renderInspector() {
     body.append(page);
     return;
   }
+  // ---- several objects (or exactly one group)
+  const many = selLayers();
+  if (many.length > 1) {
+    const gid = many.every(l => l.gid && l.gid === many[0].gid) ? many[0].gid : null;
+    const g = gid ? groupOf(many[0]) : null;
+    title.textContent = g ? 'Group' : `${many.length} objects`;
+    body.append(group(g ? 'Group' : 'Selection', b => {
+      b.append(h('div', 'insp-empty', g
+        ? `${g.name} — ${many.length} members. They select and move as one.`
+        : `${many.length} objects selected. Shift-click adds or removes, drag on empty canvas to band-select.`));
+      if (g) {
+        b.append(btn('Ungroup', () => { ungroupSelection(); renderLayers(); renderInspector(); draw(); }));
+      } else {
+        b.append(btn('Group selection  ⌘G', () => {
+          groupSelection();
+          renderLayers(); renderInspector(); draw();
+        }));
+      }
+      // the group is one object: position, size, rotation and tilt act on all of it
+      const bounds = selectionBounds();
+      const gid = selectionGroupId();
+      const gRec = gid ? groupRecord(gid) : null;
+      const snaps = () => { const o = {}; for (const l of selLayers()) o[l.id] = snapshotLayer(l); return o; };
+
+      b.append(unitRow('X', numInput({ value: bounds.x, step: 1, min: -500, max: 1000, liveGet: () => selectionBounds().x,
+        onInput: v => { const d = v - selectionBounds().x; moveSelectionBy(d, 0); changed(); } }), 'mm'));
+      b.append(unitRow('Y', numInput({ value: bounds.y, step: 1, min: -500, max: 1000, liveGet: () => selectionBounds().y,
+        onInput: v => { const d = v - selectionBounds().y; moveSelectionBy(0, d); changed(); } }), 'mm'));
+      b.append(unitRow('W', numInput({ value: bounds.w, step: 1, min: 1, max: 1000,
+        onInput: v => {
+          const from = selectionBounds();
+          const to = { x: from.x, y: from.y, w: Math.max(1, v), h: from.h };
+          const sn = snaps();
+          for (const l of selLayers()) scaleLayerBetween(l, sn[l.id], from, to);
+          changed();
+        } }), 'mm'));
+      b.append(unitRow('H', numInput({ value: bounds.h, step: 1, min: 1, max: 1000,
+        onInput: v => {
+          const from = selectionBounds();
+          const to = { x: from.x, y: from.y, w: from.w, h: Math.max(1, v) };
+          const sn = snaps();
+          for (const l of selLayers()) scaleLayerBetween(l, sn[l.id], from, to);
+          changed();
+        } }), 'mm'));
+      if (gRec) {
+        b.append(unitRow('Rotate', numInput({ value: Number(gRec.rot) || 0, step: 1, min: -360, max: 360,
+          onInput: v => {
+            const pivot = selectionCenter();
+            const cur = Number(gRec.rot) || 0;
+            rotateSelectionBy(v - cur, pivot, snaps());
+            changed();
+          } }), '°'));
+        b.append(unitRow('Tilt X', numInput({ value: Number(gRec.rotX) || 0, step: 1, min: -89, max: 89,
+          onInput: v => {
+            const pivot = selectionCenter();
+            const cur = Number(gRec.rotX) || 0;
+            tiltSelectionBy(v - cur, 0, pivot, tiltDistance(selectionBounds()), snaps());
+            changed();
+          } }), '°'));
+        b.append(unitRow('Tilt Y', numInput({ value: Number(gRec.rotY) || 0, step: 1, min: -89, max: 89,
+          onInput: v => {
+            const pivot = selectionCenter();
+            const cur = Number(gRec.rotY) || 0;
+            tiltSelectionBy(0, v - cur, pivot, tiltDistance(selectionBounds()), snaps());
+            changed();
+          } }), '°'));
+      }
+
+      const cuttable = many.filter(l => l.type === 'rect' || l.type === 'ellipse').length;
+      if (cuttable >= 2) {
+        b.append(btn('Cut out the front shape', async () => {
+          const { cutSelection } = await import('./model.js');
+          cutSelection();
+          renderLayers(); renderInspector(); draw();
+        }));
+      }
+      const align = h('div', 'chips');
+      for (const [how, label, title2] of [
+        ['left', 'Left', 'Align left'], ['hcenter', 'Centre', 'Centre horizontally'], ['right', 'Right', 'Align right'],
+        ['top', 'Top', 'Align top'], ['vcenter', 'Middle', 'Centre vertically'], ['bottom', 'Bottom', 'Align bottom'],
+      ]) {
+        const c = h('button', 'chip', label);
+        c.title = title2;
+        c.addEventListener('click', () => { alignSelection(how); draw(); });
+        align.append(c);
+      }
+      b.append(row('Align', align));
+      b.append(btn('Delete selection', () => {
+        removeSelection(); renderLayers(); renderInspector(); draw();
+      }));
+    }));
+    return;
+  }
+
   title.textContent = layerTitle(L);
   syncCropButtons(!!state.cropEdit);
 
@@ -696,6 +798,26 @@ export function renderInspector() {
         rotRow.append(h('label', '', 'Rotate'), rotIn, h('span', 'unit', '°'), rotReset);
         b.append(rotRow);
       }
+      if (canTilt(L)) {
+        // out-of-plane rotation: the layer is a plane turned about its own axes
+        const tiltIn = (axis, key) => numInput({
+          value: Number(L[key]) || 0, step: 1, min: -89, max: 89,
+          onInput: v => { L[key] = v; changed(); }, liveGet: () => Number(L[key]) || 0,
+        });
+        const reset3d = h('button', 'minibtn', '⟲');
+        reset3d.title = 'Flat again — or double-click the 3D grip';
+        reset3d.addEventListener('click', () => {
+          pushUndo(); L.rotX = 0; L.rotY = 0; changed(); emit('selection'); draw();
+        });
+        const rowX = h('div', 'row');
+        rowX.append(h('label', '', 'Tilt X'), tiltIn('x', 'rotX'), h('span', 'unit', '°'), reset3d);
+        const rowY = h('div', 'row');
+        rowY.append(h('label', '', 'Tilt Y'), tiltIn('y', 'rotY'), h('span', 'unit', '°'));
+        b.append(rowX, rowY);
+        if (Math.abs(Number(L.rotX) || 0) > 0.01 || Math.abs(Number(L.rotY) || 0) > 0.01) {
+          b.append(h('div', 'insp-empty', 'Tilted layers are drawn (and exported) as a projected raster.'));
+        }
+      }
       if (L.type !== 'label') {
         b.append(pair(
           btn('Centre H', () => { pushUndo(); L.x = state.doc.widthMm / 2 - L.w / 2; changed(); draw(); }),
@@ -761,11 +883,12 @@ export function renderLayers() {
   if (!list) return;
   list.innerHTML = '';
   $('#layerCount').textContent = state.doc.layers.length;
-  const layers = [...state.doc.layers].reverse();
-  for (const L of layers) {
-    const rowEl = h('div', 'layer' + (L.id === state.sel ? ' sel' : ''));
+
+  const rowFor = (L, indent) => {
+    const rowEl = h('div', 'layer' + (isSelected(L.id) ? ' sel' : ''));
     rowEl.dataset.id = L.id;
-    rowEl.draggable = true;
+    rowEl.draggable = !L.gid;
+    if (indent) rowEl.classList.add('child');
 
     const eye = h('button', 'eye' + (L.visible ? '' : ' off'), L.visible ? '◉' : '○');
     eye.title = 'Show / hide';
@@ -814,41 +937,103 @@ export function renderLayers() {
     });
 
     rowEl.append(eye, thumb, name, lock);
-    rowEl.addEventListener('pointerdown', () => {
-      if (state.sel !== L.id) { select(L.id); renderLayers(); renderInspector(); draw(); }
-    });
-    rowEl.addEventListener('dragstart', e => {
-      e.dataTransfer.setData('text/plain', L.id);
-      e.dataTransfer.effectAllowed = 'move';
-      rowEl.classList.add('dragging');
-    });
-    rowEl.addEventListener('dragend', () => {
-      rowEl.classList.remove('dragging');
-      [...list.children].forEach(c => c.classList.remove('dropTarget'));
-    });
-    rowEl.addEventListener('dragover', e => {
-      e.preventDefault();
-      rowEl.classList.add('dropTarget');
-    });
-    rowEl.addEventListener('dragleave', () => rowEl.classList.remove('dropTarget'));
-    rowEl.addEventListener('drop', e => {
-      e.preventDefault();
-      rowEl.classList.remove('dropTarget');
-      const draggedId = e.dataTransfer.getData('text/plain');
-      if (!draggedId || draggedId === L.id) return;
-      const listIds = [...list.querySelectorAll('.layer')].map(el => el.dataset.id);
-      const from = listIds.indexOf(draggedId);
-      let to = listIds.indexOf(L.id);
-      if (from < 0 || to < 0) return;
-      listIds.splice(from, 1);
-      to = listIds.indexOf(L.id);
-      const rect = rowEl.getBoundingClientRect();
-      const after = (e.clientY - rect.top) > rect.height / 2;
-      listIds.splice(to + (after ? 1 : 0), 0, draggedId);
-      setLayerOrder(listIds.reverse());
+    rowEl.addEventListener('pointerdown', ev => {
+      ev.stopPropagation();
+      const ids = withGroups([L.id]);
+      if (ev.shiftKey) {
+        const cur = selectionIds();
+        const allIn = ids.every(id => cur.includes(id));
+        if (allIn) selectMany(cur.filter(id => !ids.includes(id)));
+        else selectMany([...cur, ...ids], L.id);
+      } else {
+        selectMany(ids, L.id);
+      }
       renderLayers(); renderInspector(); draw();
     });
-    list.append(rowEl);
+    if (!L.gid) {
+      rowEl.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('text/plain', L.id);
+        e.dataTransfer.effectAllowed = 'move';
+        rowEl.classList.add('dragging');
+      });
+      rowEl.addEventListener('dragend', () => {
+        rowEl.classList.remove('dragging');
+        [...list.children].forEach(c => c.classList.remove('dropTarget'));
+      });
+      rowEl.addEventListener('dragover', e => { e.preventDefault(); rowEl.classList.add('dropTarget'); });
+      rowEl.addEventListener('dragleave', () => rowEl.classList.remove('dropTarget'));
+      rowEl.addEventListener('drop', e => {
+        e.preventDefault();
+        rowEl.classList.remove('dropTarget');
+        const draggedId = e.dataTransfer.getData('text/plain');
+        if (!draggedId || draggedId === L.id) return;
+        const listIds = [...list.querySelectorAll('.layer[data-id]')].map(el => el.dataset.id);
+        const from = listIds.indexOf(draggedId);
+        if (from < 0) return;
+        listIds.splice(from, 1);
+        const to = listIds.indexOf(L.id);
+        if (to < 0) return;
+        const rect = rowEl.getBoundingClientRect();
+        const after = (e.clientY - rect.top) > rect.height / 2;
+        listIds.splice(to + (after ? 1 : 0), 0, draggedId);
+        setLayerOrder(listIds.reverse());
+        renderLayers(); renderInspector(); draw();
+      });
+    }
+    return rowEl;
+  };
+
+  const groupRow = (g, members) => {
+    const row = h('div', 'layer grouprow' + (members.every(m => isSelected(m.id)) ? ' sel' : ''));
+    const open = state.expandedGroups.has(g.id);
+    const chev = h('button', 'eye', open ? '▾' : '▸');
+    chev.title = 'Expand / collapse the group';
+    chev.addEventListener('click', e => {
+      e.stopPropagation();
+      if (open) state.expandedGroups.delete(g.id); else state.expandedGroups.add(g.id);
+      renderLayers();
+    });
+    const thumb = h('div', 'thumb', '▣');
+    const name = h('div', 'lname');
+    name.textContent = `${g.name} · ${members.length}`;
+    name.title = 'Group — click to select every member';
+    const un = h('button', 'lock', '⤫');
+    un.title = 'Ungroup';
+    un.addEventListener('click', e => {
+      e.stopPropagation();
+      selectMany(members.map(m => m.id));
+      ungroupSelection();
+      renderLayers(); renderInspector(); draw();
+    });
+    row.append(chev, thumb, name, un);
+    row.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      selectMany(members.map(m => m.id), members[members.length - 1].id);
+      renderLayers(); renderInspector(); draw();
+    });
+    list.append(row);
+    if (open) for (const m of [...members].reverse()) list.append(rowFor(m, true));
+  };
+
+  const selCount = selectionIds().length;
+  const hasGroup = selLayers().some(l => l.gid);
+  const cuttable = selLayers().filter(l => l.type === 'rect' || l.type === 'ellipse').length;
+  const gB = $('#btnGroup'), uB = $('#btnUngroup'), cB = $('#btnCut');
+  if (gB) gB.disabled = selCount < 2;
+  if (uB) uB.disabled = !hasGroup;
+  if (cB) cB.disabled = cuttable < 2;
+
+  const seen = new Set();
+  for (const L of [...state.doc.layers].reverse()) {
+    if (L.gid) {
+      if (seen.has(L.gid)) continue;
+      seen.add(L.gid);
+      const g = groupOf(L);
+      if (!g) { delete L.gid; list.append(rowFor(L)); continue; }
+      groupRow(g, groupMembers(L.gid));
+      continue;
+    }
+    list.append(rowFor(L));
   }
   const selEl = list.querySelector('.layer.sel');
   if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
@@ -856,6 +1041,25 @@ export function renderLayers() {
 
 // toolbar buttons for layers panel
 export function wireLayerPanel() {
+  const gBtn = $('#btnGroup');
+  if (gBtn) gBtn.addEventListener('click', () => {
+    if (selectionIds().length < 2) return;
+    groupSelection();
+    renderLayers(); renderInspector(); draw();
+  });
+  const uBtn = $('#btnUngroup');
+  if (uBtn) uBtn.addEventListener('click', () => {
+    if (!ungroupSelection()) return;
+    renderLayers(); renderInspector(); draw();
+  });
+  const cBtn = $('#btnCut');
+  if (cBtn) cBtn.addEventListener('click', async () => {
+    const { cutSelection } = await import('./model.js');
+    const n = cutSelection();
+    if (!n) emit('toast', 'Select two shapes: the top one is cut out of the others');
+    else emit('toast', `Cut — the top shape was used as the cutter`);
+    renderLayers(); renderInspector(); draw();
+  });
   $('#btnDupe').addEventListener('click', () => {
     if (state.sel) { duplicateLayer(state.sel); renderLayers(); renderInspector(); draw(); }
   });

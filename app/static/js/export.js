@@ -1,10 +1,11 @@
 // FIGURE EXPORT: raster PNG at a chosen dpi, or SVG with real vector overlays.
 import { state, layerCenter, layerSize, PT_TO_MM, curveCtrl, arrowSegments, effWeight, arrowEndGeometry, tipStraight, dashArray } from './model.js';
 import { fontStack } from './fonts.js';
-import { renderToCanvas, renderLayerRaster, syncTextMetrics, headGeometry, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
+import { renderToCanvas, renderLayerRaster, renderDeformedRaster, syncTextMetrics, headGeometry, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
 import { getAsset } from './assets.js';
 import { shiftCmds, pathD } from './frame.js';
-import { isWarped } from './warp.js';
+import { isWarped, isDeformed, has3d } from './warp.js';
+import { shapeCmds } from './cut.js';
 import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
 import { richToSVG } from './richtext.js';
 import { buildPDF } from './pdf.js';
@@ -31,7 +32,8 @@ function imageHref(L, dpi) {
   const c = L.crop || { x: 0, y: 0, w: 1, h: 1 };
   const cropFull = c.x === 0 && c.y === 0 && c.w === 1 && c.h === 1;
   const noVig = !(L.vignette && L.vignette.on);
-  if (cropFull && noVig && !isWarped(L)) return a.dataUrl;
+  if (cropFull && noVig && !isDeformed(L)) return a.dataUrl;
+  if (isDeformed(L)) return renderDeformedRaster(L, dpi).canvas.toDataURL('image/png');
   const raster = renderLayerRaster(L, dpi);
   return raster.toDataURL('image/png');
 }
@@ -158,6 +160,15 @@ function svgHead(L, p, ang) {
 
 function layerToSVG(L, dpi) {
   if (!L.visible) return '';
+  // a tilted shape/text/icon is no longer a rect or a text run: bake it to a raster in its box
+  if (has3d(L) && L.type !== 'image') {
+    const { canvas, box } = renderDeformedRaster(L, dpi);
+    const c = layerCenter(L);
+    const href = canvas.toDataURL('image/png');
+    return `<g${opacityAttr(L)}${blendAttr(L)}>` +
+      `<image x="${fmt(L.x + box.x)}" y="${fmt(L.y + box.y)}" width="${fmt(box.w)}" height="${fmt(box.h)}" ` +
+      `preserveAspectRatio="none"${rotAttr(L, c.x, c.y)} href="${href}"/></g>`;
+  }
   let inner = '';
   switch (L.type) {
     case 'image': {
@@ -165,7 +176,7 @@ function layerToSVG(L, dpi) {
       if (!href) return '';
       const c = layerCenter(L);
       const { shape, cmds } = layerFrameCmds(L);
-      const warped = isWarped(L);
+      const warped = isDeformed(L);
       const box = layerRasterBox(L);
       const outline = shiftCmds(cmds, L.x, L.y);
       const d = pathD(outline);
@@ -184,6 +195,16 @@ function layerToSVG(L, dpi) {
           `stroke-width="${fmt(L.border.w ?? 0.3)}"${dashAttr({ strokeW: L.border.w ?? 0.3, dash: L.border.dash, dashStyle: L.border.dashStyle })}${rotAttr(L, c.x, c.y)}/>`;
       }
       return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
+    }
+    case 'rect': case 'ellipse': {
+      if (Array.isArray(L.cuts) && L.cuts.length) {
+        const c = layerCenter(L);
+        const d = pathD(shiftCmds(shapeCmds(L), L.x, L.y));
+        inner = `<path d="${d}" fill-rule="evenodd" fill="${L.fillOn ? L.fill : 'none'}" ` +
+          `stroke="${L.strokeOn ? L.stroke : 'none'}" stroke-width="${fmt(L.strokeW)}"${dashAttr(L)}` +
+          `${rotAttr(L, c.x, c.y)}/>`;
+        return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
+      }
     }
     case 'rect': {
       const c = layerCenter(L);

@@ -1,5 +1,6 @@
 // Document model, units, layer factories, undo.
 // All geometry lives in millimetres on the page; the screen transform is view-only.
+import { holeFromCutter, pointInHole } from './cut.js';
 
 export const PX_PER_MM = 96 / 25.4;      // CSS px per mm at zoom 1
 export const PT_TO_MM = 25.4 / 72;       // 1 pt in mm
@@ -35,11 +36,14 @@ export const HEAD_STYLES = [
 export const state = {
   doc: null,
   assets: new Map(),        // id -> {dataUrl, img, width, height, name, path, dpi}
-  sel: null,                // selected layer id
+  sel: null,                // primary selected layer id
+  selIds: [],               // whole selection (a group selects all of its members)
   tool: 'select',
   view: { zoom: 1, panX: 0, panY: 0 },
   cropEdit: null,           // {id, rect:{x,y,w,h}} normalised inside the current crop
   guides: [],               // active snap guides [{axis:'x'|'y', pos}] in mm
+  marquee: null,            // live selection band, in mm
+  cutBase: null,            // shape waiting for the cutter it will be cut with
   hover: null,
   snap: true,               // snap drags to page edges, centres and other layers
   linePreset: 'plain',      // how the line tool starts: plain | arrow | both | curve | wave
@@ -124,7 +128,7 @@ export function gridCfg(d = state.doc) {
 
 export function layerDefaults(type, extra = {}) {
   const base = {
-    id: uid(), type, name: type, x: 0, y: 0, w: 40, h: 30, rot: 0,
+    id: uid(), type, name: type, x: 0, y: 0, w: 40, h: 30, rot: 0, rotX: 0, rotY: 0,
     opacity: 1, blend: 'normal', visible: true, locked: false,
   };
   // every new stroke starts at the figure's line size
@@ -402,6 +406,12 @@ export function layerCorners(L) {
   return pts.map(p => rotPt(p, c, L.rot));
 }
 // Only box layers rotate; a line/arrow is defined by its nodes.
+// Layers that are a flat rectangle on the page can be turned out of the plane.
+export function canTilt(L) {
+  if (!L) return false;
+  return ['image', 'rect', 'ellipse', 'text', 'label', 'svg', 'callout', 'scalebar'].includes(L.type);
+}
+
 export function canRotate(L) {
   return !!L && L.type !== 'line' && L.type !== 'arrow';
 }
@@ -433,6 +443,10 @@ export function hitLayer(L, pt, tol = 1.2) {
   const left = L.x, top = L.y, right = L.x + L.w, bottom = L.y + L.h;
   const inside = p.x >= left && p.x <= right && p.y >= top && p.y <= bottom;
   if (!inside) return false;
+  // a hole is not part of the shape: clicks fall through it to whatever is behind
+  if (isCuttable(L) && Array.isArray(L.cuts) && L.cuts.length) {
+    if (pointInHole(L, p.x - L.x, p.y - L.y)) return false;
+  }
   if (L.type === 'ellipse' || (L.type === 'callout' && L.shape !== 'square')) {
     const rx = Math.max(L.w / 2, 1e-3), ry = Math.max(L.h / 2, 1e-3);
     const ex = (p.x - (L.x + rx)) / rx, ey = (p.y - (L.y + ry)) / ry;
@@ -471,11 +485,309 @@ export function selLayer() {
   return state.sel ? findLayer(state.sel) : null;
 }
 
+// ------------------------------------------------------------------ selection (one or many)
+// `state.sel` stays the primary layer (the one the inspector edits and the grips hang from);
+// `state.selIds` holds the whole selection. Groups always select as a unit.
+export function selectionIds() {
+  const raw = Array.isArray(state.selIds) ? state.selIds : [];
+  const ids = raw.filter(id => findLayer(id));
+  if (state.sel && findLayer(state.sel) && !ids.includes(state.sel)) ids.unshift(state.sel);
+  return ids;
+}
+
+export function selLayers() {
+  return selectionIds().map(findLayer).filter(Boolean);
+}
+
+export function isSelected(id) {
+  return selectionIds().includes(id);
+}
+
+export function selectMany(ids, primary = null) {
+  const list = [...new Set(ids)].filter(id => findLayer(id));
+  state.selIds = list;
+  state.sel = primary && list.includes(primary) ? primary : (list[list.length - 1] || null);
+  state.cropEdit = null;
+  state.warpEdit = null;
+  emit('selection');
+}
+
+export function toggleSelected(id) {
+  const ids = selectionIds();
+  if (ids.includes(id)) {
+    const rest = ids.filter(x => x !== id);
+    if (!rest.length) return;
+    selectMany(rest);
+  } else {
+    selectMany([...ids, id], id);
+  }
+}
+
+// ------------------------------------------------------------------ groups
+// ------------------------------------------------------------------ rotating a selection as one solid
+// Bounds of everything selected, in page mm (no rotation applied).
+export function selectionBounds(layers = selLayers()) {
+  if (!layers.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const L of layers) {
+    const b = layerBBox(L);
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+  }
+  return { x: x0, y: y0, w: Math.max(1e-3, x1 - x0), h: Math.max(1e-3, y1 - y0) };
+}
+
+export function selectionCenter(layers = selLayers()) {
+  const b = selectionBounds(layers);
+  return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
+}
+
+// A snapshot is enough to move a layer about a pivot repeatedly without drift.
+export function snapshotLayer(L) {
+  return JSON.parse(JSON.stringify(L));
+}
+
+export function rotateLayerAbout(L, snap, pivot, deltaDeg) {
+  const a = deltaDeg * Math.PI / 180;
+  const cos = Math.cos(a), sin = Math.sin(a);
+  const turn = (x, y) => {
+    const dx = x - pivot.x, dy = y - pivot.y;
+    return { x: pivot.x + dx * cos - dy * sin, y: pivot.y + dx * sin + dy * cos };
+  };
+  if (L.type === 'line' || L.type === 'arrow') {
+    const p1 = turn(snap.x1, snap.y1), p2 = turn(snap.x2, snap.y2);
+    L.x1 = p1.x; L.y1 = p1.y; L.x2 = p2.x; L.y2 = p2.y;
+    if (Array.isArray(snap.pts) && L.pts) {
+      L.pts = snap.pts.map(pt => turn(pt.x, pt.y));
+    }
+    normalizeLine(L);
+    return;
+  }
+  const c = turn(snap.x + snap.w / 2, snap.y + snap.h / 2);
+  L.x = c.x - snap.w / 2;
+  L.y = c.y - snap.h / 2;
+  L.rot = (snap.rot || 0) + deltaDeg;
+}
+
+// Turn the selection out of the page as one plane: positions are projected with one camera for the
+// whole selection, and every member takes the same angles, so it reads as a single solid.
+export function tiltLayerAbout(L, snap, pivot, ax, ay, dist) {
+  const axr = ax * Math.PI / 180, ayr = ay * Math.PI / 180;
+  const cx = Math.cos(axr), sx = Math.sin(axr);
+  const cy = Math.cos(ayr), sy = Math.sin(ayr);
+  const project = (x, y) => {
+    const dx = x - pivot.x, dy = y - pivot.y;
+    const y1 = dy * cx;
+    const z1 = dy * sx;
+    const x2 = dx * cy + z1 * sy;
+    const z2 = -dx * sy + z1 * cy;
+    const f = dist / Math.max(1e-6, dist - z2);
+    return { x: pivot.x + x2 * f, y: pivot.y + y1 * f };
+  };
+  if (L.type === 'line' || L.type === 'arrow') {
+    const p1 = project(snap.x1, snap.y1), p2 = project(snap.x2, snap.y2);
+    L.x1 = p1.x; L.y1 = p1.y; L.x2 = p2.x; L.y2 = p2.y;
+    if (Array.isArray(snap.pts) && L.pts) L.pts = snap.pts.map(pt => project(pt.x, pt.y));
+    normalizeLine(L);
+  } else {
+    const c = project(snap.x + snap.w / 2, snap.y + snap.h / 2);
+    L.x = c.x - snap.w / 2;
+    L.y = c.y - snap.h / 2;
+  }
+  L.rotX = (snap.rotX || 0) + ax;
+  L.rotY = (snap.rotY || 0) + ay;
+}
+
+// The group the selection represents, when every selected layer belongs to the same one.
+export function selectionGroupId() {
+  const layers = selLayers();
+  if (!layers.length) return null;
+  const gid = layers[0].gid;
+  if (!gid) return null;
+  return layers.every(l => l.gid === gid) ? gid : null;
+}
+
+export function groupRecord(gid) {
+  return gid ? groups().find(g => g.id === gid) || null : null;
+}
+
+// Turn the selection by an angle about a pivot, keeping the group's own rotation in step.
+export function rotateSelectionBy(deltaDeg, pivot, snaps) {
+  if (!Number.isFinite(deltaDeg) || !pivot) return;
+  const list = selLayers();
+  for (const L of list) rotateLayerAbout(L, snaps[L.id] || snapshotLayer(L), pivot, deltaDeg);
+  const g = groupRecord(selectionGroupId());
+  if (g) g.rot = Math.round(((g.rot || 0) + deltaDeg) * 10) / 10;
+}
+
+export function tiltSelectionBy(ax, ay, pivot, dist, snaps) {
+  if (!pivot) return;
+  const list = selLayers();
+  for (const L of list) tiltLayerAbout(L, snaps[L.id] || snapshotLayer(L), pivot, ax, ay, dist);
+  const g = groupRecord(selectionGroupId());
+  if (g) {
+    g.rotX = Math.max(-89, Math.min(89, Math.round(((g.rotX || 0) + ax) * 10) / 10));
+    g.rotY = Math.max(-89, Math.min(89, Math.round(((g.rotY || 0) + ay) * 10) / 10));
+  }
+}
+
+export function moveSelectionBy(dx, dy) {
+  for (const L of selLayers()) {
+    if (L.type === 'line' || L.type === 'arrow') {
+      L.x1 += dx; L.x2 += dx; L.y1 += dy; L.y2 += dy;
+      if (Array.isArray(L.pts)) L.pts = L.pts.map(pt => ({ x: pt.x + dx, y: pt.y + dy }));
+      normalizeLine(L);
+    } else { L.x += dx; L.y += dy; }
+  }
+}
+
+// Scale one layer from an old box to a new one: position, size and (for text) the type size.
+export function scaleLayerBetween(L, snap, from, to) {
+  const sx = to.w / Math.max(1e-6, from.w), sy = to.h / Math.max(1e-6, from.h);
+  const mapX = x => to.x + (x - from.x) * sx;
+  const mapY = y => to.y + (y - from.y) * sy;
+  if (L.type === 'line' || L.type === 'arrow') {
+    L.x1 = mapX(snap.x1); L.x2 = mapX(snap.x2);
+    L.y1 = mapY(snap.y1); L.y2 = mapY(snap.y2);
+    if (Array.isArray(snap.pts) && L.pts) L.pts = snap.pts.map(pt => ({ x: mapX(pt.x), y: mapY(pt.y) }));
+    normalizeLine(L);
+    return;
+  }
+  L.x = mapX(snap.x);
+  L.y = mapY(snap.y);
+  L.w = Math.max(0.5, snap.w * sx);
+  L.h = Math.max(0.5, snap.h * sy);
+  if (L.type === 'text' || L.type === 'label') {
+    const f = Math.sqrt(Math.abs(sx * sy)) || 1;
+    L.sizePt = Math.max(3, Math.min(400, snap.sizePt * f));
+  }
+}
+
+// Box a resize drag produces: the opposite corner stays put, Shift keeps the aspect ratio.
+export function resizedBounds(from, handle, p, keepAspect) {
+  let x0 = from.x, y0 = from.y, x1 = from.x + from.w, y1 = from.y + from.h;
+  const minS = 1;
+  if (handle.includes('w')) x0 = Math.min(p.x, x1 - minS);
+  if (handle.includes('e')) x1 = Math.max(p.x, x0 + minS);
+  if (handle.includes('n')) y0 = Math.min(p.y, y1 - minS);
+  if (handle.includes('s')) y1 = Math.max(p.y, y0 + minS);
+  let out = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  if (keepAspect) {
+    const r = from.w / Math.max(1e-6, from.h);
+    if (out.w / out.h > r) out.w = out.h * r; else out.h = out.w / r;
+    if (handle.includes('w')) out.x = x1 - out.w;
+    if (handle.includes('n')) out.y = y1 - out.h;
+  }
+  return out;
+}
+
+// One camera distance for the whole selection, so the members share the projection.
+export function tiltDistance(bounds) {
+  return 2.6 * Math.max(1e-3, Math.max(bounds.w, bounds.h));
+}
+
+// ------------------------------------------------------------------ cutting shapes
+export function shapeCuts(L) {
+  if (!Array.isArray(L.cuts)) L.cuts = [];
+  return L.cuts;
+}
+
+export function isCuttable(L) {
+  return !!L && (L.type === 'rect' || L.type === 'ellipse');
+}
+
+// Punch `cutter` out of `base` (both may be rotated and sit anywhere on the page).
+export function cutWith(base, cutter, opts = {}) {
+  if (!isCuttable(base) || !isCuttable(cutter) || base.id === cutter.id) return false;
+  if (!opts.noUndo) pushUndo();
+  shapeCuts(base).push(holeFromCutter(base, cutter, {
+    base: layerCenter(base), cutter: layerCenter(cutter),
+  }));
+  return true;
+}
+
+// "Minus front": the top-most selected shape is cut out of the others, then removed.
+export function cutSelection() {
+  const picked = selLayers().filter(isCuttable);
+  if (picked.length < 2) return 0;
+  const set = new Set(picked.map(l => l.id));
+  const ordered = state.doc.layers.filter(l => set.has(l.id));   // bottom → top
+  const cutter = ordered[ordered.length - 1];
+  const bases = ordered.slice(0, -1);
+  pushUndo();
+  for (const b of bases) cutWith(b, cutter, { noUndo: true });
+  state.doc.layers = state.doc.layers.filter(l => l.id !== cutter.id);
+  selectMany(bases.map(b => b.id), bases[bases.length - 1].id);
+  changed(); emit('layers'); emit('selection');
+  return bases.length;
+}
+
+export function groups(d = state.doc) {
+  if (!Array.isArray(d.groups)) d.groups = [];
+  return d.groups;
+}
+
+export function groupOf(L) {
+  if (!L || !L.gid) return null;
+  return groups().find(g => g.id === L.gid) || null;
+}
+
+export function groupMembers(gid) {
+  return state.doc.layers.filter(l => l.gid === gid);
+}
+
+// Selecting any member selects the whole group.
+export function withGroups(ids) {
+  const out = new Set();
+  for (const id of ids) {
+    const L = findLayer(id);
+    if (!L) continue;
+    if (L.gid) { for (const m of groupMembers(L.gid)) out.add(m.id); }
+    else out.add(id);
+  }
+  return [...out];
+}
+
+export function groupSelection(name) {
+  const layers = selLayers();
+  if (layers.length < 2) return null;
+  pushUndo();
+  const g = { id: uid('g'), name: name || `Group ${groups().length + 1}` };
+  groups().push(g);
+  // members become contiguous, keeping the top-most one's z position, so the group paints as one
+  const order = state.doc.layers.slice();
+  const set = new Set(layers.map(l => l.id));
+  const topIndex = Math.max(...order.map((l, i) => (set.has(l.id) ? i : -1)));
+  const insertAt = order.slice(0, topIndex + 1).filter(l => !set.has(l.id)).length;
+  const rest = order.filter(l => !set.has(l.id));
+  const members = order.filter(l => set.has(l.id));
+  rest.splice(insertAt, 0, ...members);
+  state.doc.layers = rest;
+  for (const l of members) l.gid = g.id;
+  changed();
+  emit('layers');
+  selectMany(members.map(l => l.id));
+  return g;
+}
+
+export function ungroupSelection() {
+  const gids = new Set(selLayers().map(l => l.gid).filter(Boolean));
+  if (!gids.size) return 0;
+  pushUndo();
+  for (const L of state.doc.layers) if (L.gid && gids.has(L.gid)) delete L.gid;
+  state.doc.groups = groups().filter(g => !gids.has(g.id));
+  changed();
+  emit('layers');
+  emit('selection');
+  return gids.size;
+}
+
 // ------------------------------------------------------------------ mutations
 export function addLayer(L, opts = {}) {
   if (!opts.noUndo) pushUndo();
   state.doc.layers.push(L);
   state.sel = L.id;
+  state.selIds = [L.id];
   emit('layers');
   emit('selection');
   changed();
@@ -487,23 +799,42 @@ export function removeLayer(id) {
   if (i < 0) return;
   pushUndo();
   state.doc.layers.splice(i, 1);
+  if (Array.isArray(state.selIds)) state.selIds = state.selIds.filter(x => x !== id);
   if (state.sel === id) state.sel = state.doc.layers.length ? state.doc.layers[Math.min(i, state.doc.layers.length - 1)].id : null;
+  if (state.sel && (!state.selIds || !state.selIds.length)) state.selIds = [state.sel];
   emit('layers'); emit('selection'); changed();
 }
 
-export function duplicateLayer(id) {
+// Delete every selected layer (one undo entry).
+export function removeSelection() {
+  const ids = selectionIds();
+  if (!ids.length) return 0;
+  pushUndo();
+  const set = new Set(ids);
+  state.doc.layers = state.doc.layers.filter(l => !set.has(l.id));
+  state.doc.groups = groups().filter(g => state.doc.layers.some(l => l.gid === g.id));
+  state.sel = null;
+  state.selIds = [];
+  emit('layers'); emit('selection'); changed();
+  return ids.length;
+}
+
+export function duplicateLayer(id, opts = {}) {
   const L = findLayer(id);
   if (!L) return;
-  pushUndo();
+  if (!opts.noUndo) pushUndo();
   const copy = JSON.parse(JSON.stringify(L));
   copy.id = uid();
+  delete copy.gid;                    // a copy is never silently joined to its original group
   copy.x += 3; copy.y += 3;
   if (copy.x1 !== undefined) { copy.x1 += 3; copy.x2 += 3; copy.y1 += 3; copy.y2 += 3; }
   copy.name = L.name + ' copy';
   const i = state.doc.layers.findIndex(l => l.id === id);
   state.doc.layers.splice(i + 1, 0, copy);
   state.sel = copy.id;
+  state.selIds = [copy.id];
   emit('layers'); emit('selection'); changed();
+  return copy;
 }
 
 export function moveLayer(id, delta) {
@@ -536,8 +867,9 @@ export function reorderLayer(id, toIndex) {
 }
 
 export function select(id) {
-  if (state.sel === id) return;
+  if (state.sel === id && (!state.selIds || state.selIds.length === 1)) return;
   state.sel = id;
+  state.selIds = id ? [id] : [];
   state.cropEdit = null;
   state.warpEdit = null;
   emit('selection');
@@ -554,6 +886,8 @@ export function docJSON() {
 function restore(json) {
   state.doc = JSON.parse(json);
   if (state.sel && !findLayer(state.sel)) state.sel = null;
+  if (Array.isArray(state.selIds)) state.selIds = state.selIds.filter(id => findLayer(id));
+  if (state.sel && !state.selIds.includes(state.sel)) state.selIds = [state.sel];
   state.cropEdit = null;
   state.warpEdit = null;
   emit('doc'); emit('layers'); emit('selection'); changed();

@@ -1,14 +1,15 @@
 // Canvas renderer: page, layers, vignette compositing, rulers, selection chrome.
 import {
   state, PX_PER_MM, PT_TO_MM, layerCenter, layerSize, layerCorners, layerBBox,
-  hitLayer, selLayer, rotPt, curveCtrl, curvePointAt, arrowPoints, arrowSegments, effWeight, canRotate,
+  hitLayer, selLayer, selLayers, rotPt, curveCtrl, curvePointAt, arrowPoints, arrowSegments, effWeight, canRotate, canTilt,
   arrowEndGeometry, tipStraight, gridCfg, dashArray,
 } from './model.js';
 import { fontStack } from './fonts.js';
 import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
 import { frameShape, frameCmds, frameRadius, tracePath } from './frame.js';
-import { isWarped, warpQuad, quadToLocal, drawWarped } from './warp.js';
+import { shapeCmds } from './cut.js';
+import { isWarped, has3d, isDeformed, layerQuad, warpQuad, quadToLocal, drawWarped } from './warp.js';
 
 // Frame outline of an image/icon layer, or null when it is a plain rectangle.
 export function layerFrameCmds(L) {
@@ -80,8 +81,8 @@ function fontString(L, sizeMm) {
 function paintImage(ctx, L) {
   const a = getAsset(L);
   const { shape, cmds } = layerFrameCmds(L);
-  const warped = isWarped(L);
-  // a warp defines the silhouette: no shape clip, and the outline follows the quad
+  const warped = isDeformed(L);
+  // a deform defines the silhouette: no shape clip, and the outline follows the quad
   const clipped = !warped && shape !== 'rect';
   if (clipped) {
     ctx.save();
@@ -105,7 +106,8 @@ function paintImage(ctx, L) {
         w: Math.max(1, c.w * a.width), h: Math.max(1, c.h * a.height),
       };
     if (warped) {
-      drawWarped(ctx, src, srcRect, quadToLocal(warpQuad(L), L.w, L.h), { subdiv: 12 });
+      drawWarped(ctx, src, srcRect, quadToLocal(layerQuad(L), L.w, L.h),
+        { subdiv: 16, overlap: 1.6 / Math.max(0.2, scalePxPerMm()) });
     } else if (vig) {
       ctx.drawImage(vig, 0, 0, L.w, L.h);
     } else {
@@ -115,7 +117,7 @@ function paintImage(ctx, L) {
   if (clipped) ctx.restore();
   if (L.border && L.border.on) {
     if (warped) {
-      const q = quadToLocal(warpQuad(L), L.w, L.h);
+      const q = quadToLocal(layerQuad(L), L.w, L.h);
       ctx.save();
       ctx.strokeStyle = L.border.color || '#111';
       ctx.lineWidth = Math.max(0.02, L.border.w ?? 0.3);
@@ -136,6 +138,16 @@ function paintShape(ctx, L) {
   const dash = dashArray(L);
   // a dot is a zero-length dash: only a round cap turns it into a disc
   ctx.lineCap = dash.length && dash[0] <= 0.1 ? 'round' : 'butt';
+  // a cut shape is one path: outline plus holes, filled even-odd so the holes are empty
+  if (Array.isArray(L.cuts) && L.cuts.length) {
+    tracePath(ctx, shapeCmds(L));
+    if (L.fillOn) { ctx.fillStyle = L.fill; ctx.fill('evenodd'); }
+    if (L.strokeOn && L.strokeW > 0) {
+      ctx.setLineDash(dash); ctx.lineWidth = L.strokeW; ctx.strokeStyle = L.stroke; ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    return;
+  }
   if (L.type === 'rect') {
     const r = Math.max(0, Math.min(L.radius || 0, Math.min(L.w, L.h) / 2));
     ctx.beginPath();
@@ -432,6 +444,15 @@ export function paintLayer(ctx, L) {
   ctx.translate(c.x, c.y);
   if (L.rot) ctx.rotate(L.rot * Math.PI / 180);
   ctx.translate(-sz.w / 2, -sz.h / 2);
+  if (has3d(L) && L.type !== 'image') {
+    // a tilted plane is a quad: rasterise the flat layer, then draw it through the projection
+    const flat = rasterLayerToCanvas(L, 260);
+    drawWarped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height },
+      quadToLocal(layerQuad(L), L.w, L.h),
+      { subdiv: 18, overlap: 1.6 / Math.max(0.2, scalePxPerMm()) });
+    ctx.restore();
+    return;
+  }
   switch (L.type) {
     case 'image': paintImage(ctx, L); break;
     case 'rect': case 'ellipse': paintShape(ctx, L); break;
@@ -474,6 +495,21 @@ export function drawGrid(ctx, px, py, pw, ph, S) {
     ctx.strokeStyle = major ? 'rgba(24,32,44,.20)' : 'rgba(24,32,44,.09)';
     ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke();
   }
+  ctx.restore();
+}
+
+export function drawMarquee(ctx) {
+  const m = state.marquee;
+  if (!m) return;
+  const a = docToScreen({ x: m.x, y: m.y });
+  const b = docToScreen({ x: m.x + m.w, y: m.y + m.h });
+  ctx.save();
+  ctx.fillStyle = 'rgba(76,154,255,.12)';
+  ctx.strokeStyle = 'rgba(76,154,255,.9)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 3]);
+  ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  ctx.strokeRect(Math.round(a.x) + .5, Math.round(a.y) + .5, Math.round(b.x - a.x), Math.round(b.y - a.y));
   ctx.restore();
 }
 
@@ -530,6 +566,7 @@ export function draw() {
   if (cropOn) drawCropOverlay(ctx);
   else if (warpOn) drawWarpOverlay(ctx);
   else drawSelection(ctx);
+  drawMarquee(ctx);
 }
 
 // ------------------------------------------------------------------ rulers
@@ -661,6 +698,14 @@ export function rotateHandleDoc(L) {
   const p = rotPt({ x: c.x, y: c.y - sz.h / 2 - off }, c, L.rot);
   return p;
 }
+// The 3D grip sits to the right of the rotate grip and turns the layer out of the page plane.
+export function tiltHandleDoc(L) {
+  const c = layerCenter(L), sz = layerSize(L);
+  const off = screenToMm(24);        // same reach above the box as the rotate grip
+  const gap = screenToMm(36);        // one grip to the right
+  return rotPt({ x: c.x + gap, y: c.y - sz.h / 2 - off }, c, L.rot);
+}
+
 // Screen position of the rotate grip and of the point it hangs from (top-edge midpoint).
 export function rotateChrome(L) {
   const pts = layerCorners(L).map(p => docToScreen(p));
@@ -706,7 +751,111 @@ function paintRotateHandle(ctx, L, rotating) {
   ctx.restore();
 }
 
+// A small tilted plane icon: the 3D grip.
+function paintTiltHandle(ctx, L, active) {
+  const g = docToScreen(tiltHandleDoc(L));
+  const a = docToScreen(rotPt({ x: layerCenter(L).x + screenToMm(20), y: layerCenter(L).y - layerSize(L).h / 2 - screenToMm(24) }, layerCenter(L), L.rot));
+  const R = 8;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(76,154,255,.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(g.x, g.y);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(g.x - R, g.y - R, R * 2, R * 2, 4) : ctx.rect(g.x - R, g.y - R, R * 2, R * 2);
+  ctx.fillStyle = active ? '#2f7ef5' : '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = active ? '#7fb2ff' : '#2f7ef5';
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+  // a parallelogram: the plane, seen at an angle
+  const w = R * 0.55, h = R * 0.42;
+  ctx.beginPath();
+  ctx.moveTo(g.x - w, g.y + h * 0.55);
+  ctx.lineTo(g.x - w * 0.2, g.y - h);
+  ctx.lineTo(g.x + w, g.y - h * 0.55);
+  ctx.lineTo(g.x + w * 0.2, g.y + h);
+  ctx.closePath();
+  ctx.strokeStyle = active ? '#ffffff' : '#2f7ef5';
+  ctx.lineWidth = 1.3;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A pseudo layer standing for the whole selection, so the grips can reuse one code path.
+export function selectionBox() {
+  const layers = selLayers();
+  if (!layers.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const L of layers) {
+    const b = layerBBox(L);
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+  }
+  return { x: x0, y: y0, w: Math.max(1e-3, x1 - x0), h: Math.max(1e-3, y1 - y0), rot: 0, type: 'selection' };
+}
+
 export function drawSelection(ctx) {
+  const many = selLayers();
+  if (many.length > 1) {
+    // several objects: outline each, and one box around the lot (no resize grips — the
+    // inspector moves and aligns the selection)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(76,154,255,.55)';
+    ctx.lineWidth = 1;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const L2 of many) {
+      const b = layerBBox(L2);
+      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+      x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+      const p0 = docToScreen({ x: b.x, y: b.y });
+      const p1 = docToScreen({ x: b.x + b.w, y: b.y + b.h });
+      ctx.strokeRect(Math.round(p0.x) + .5, Math.round(p0.y) + .5, Math.round(p1.x - p0.x), Math.round(p1.y - p0.y));
+    }
+    const a = docToScreen({ x: x0, y: y0 });
+    const b = docToScreen({ x: x1, y: y1 });
+    ctx.strokeStyle = '#4c9aff';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    ctx.setLineDash([]);
+    // count chip
+    const label = `${many.length} objects`;
+    ctx.font = '600 11px -apple-system, Helvetica, Arial, sans-serif';
+    const w = ctx.measureText(label).width + 12;
+    ctx.fillStyle = 'rgba(20,26,34,.92)';
+    ctx.strokeStyle = 'rgba(76,154,255,.6)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(a.x, a.y - 22, w, 18, 5) : ctx.rect(a.x, a.y - 22, w, 18);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#cfe2ff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, a.x + 6, a.y - 12.5);
+    ctx.restore();
+
+    // the whole selection behaves as one object: same handles and grips as a single layer
+    const box = selectionBox();
+    if (box) {
+      const active = state.dragging === 'resize' ? null : null;
+      for (const h of handleDocPositions(box)) {
+        const p = docToScreen(h);
+        const s2 = h.id.length === 2 ? 4.5 : 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#2f7ef5';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.rect(p.x - s2, p.y - s2, s2 * 2, s2 * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      paintRotateHandle(ctx, box, state.dragging === 'rotate-many');
+      paintTiltHandle(ctx, box, state.dragging === 'tilt-many');
+    }
+    return;
+  }
   const L = selLayer();
   if (!L) return;
   const pts = layerCorners(L).map(p => docToScreen(p));
@@ -719,6 +868,7 @@ export function drawSelection(ctx) {
   ctx.stroke();
 
   if (canRotate(L)) paintRotateHandle(ctx, L, state.dragging === 'rotate');
+  if (canTilt(L)) paintTiltHandle(ctx, L, state.dragging === 'tilt');
 
   const hs = 3.5;
   for (const h of handleDocPositions(L)) {
@@ -943,7 +1093,8 @@ export function rasterLayerToCanvas(L, dpi = 300, box = null) {
   if (box) ctx.translate(-box.x, -box.y);
   else if (L.type === 'line' || L.type === 'arrow') ctx.translate(-layerBBox(L).x, -layerBBox(L).y);
   paintLayer(ctx, { ...L, x: L.type === 'line' || L.type === 'arrow' ? L.x : 0,
-    y: L.type === 'line' || L.type === 'arrow' ? L.y : 0, rot: 0, opacity: 1, blend: 'normal' });
+    y: L.type === 'line' || L.type === 'arrow' ? L.y : 0, rot: 0, rotX: 0, rotY: 0, quad: undefined,
+    opacity: 1, blend: 'normal' });
   ctx.restore();
   return c;
 }
@@ -951,12 +1102,31 @@ export function rasterLayerToCanvas(L, dpi = 300, box = null) {
 // Local-mm box that actually holds the painted layer. A four-corner warp can push the image
 // outside its own w x h box, and a raster cropped to that box would cut the overhang off.
 export function layerRasterBox(L) {
-  if (!isWarped(L)) return { x: 0, y: 0, w: L.w, h: L.h };
-  const q = quadToLocal(warpQuad(L), L.w, L.h);
+  if (!isDeformed(L)) return { x: 0, y: 0, w: L.w, h: L.h };
+  const q = quadToLocal(layerQuad(L), L.w, L.h);
   const xs = q.map(p => p.x), ys = q.map(p => p.y);
   const pad = Math.max(0.2, (L.border && L.border.on ? (L.border.w || 0.3) : 0) * 0.75);
   const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad;
   return { x: x0, y: y0, w: Math.max(...xs) + pad - x0, h: Math.max(...ys) + pad - y0 };
+}
+
+// Bake a deformed layer (3D tilt and/or manual warp, any layer type) into one raster that sits in
+// its own local box. The exporters embed this, so a projected quad reaches SVG and PDF unchanged.
+export function renderDeformedRaster(L, dpi = 150) {
+  const box = layerRasterBox(L);
+  const ppm = dpi / 25.4;
+  const W = Math.max(1, Math.round(box.w * ppm)), H = Math.max(1, Math.round(box.h * ppm));
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.save();
+  ctx.scale(ppm, ppm);
+  ctx.translate(-box.x, -box.y);
+  const flat = rasterLayerToCanvas(L, dpi);      // the layer itself, undeformed
+  drawWarped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height },
+    quadToLocal(layerQuad(L), L.w, L.h), { subdiv: 16, overlap: 1.6 / ppm });
+  ctx.restore();
+  return { canvas: c, box };
 }
 
 // Rasterise a single image layer (used by SVG export when crop/vignette/warp apply).

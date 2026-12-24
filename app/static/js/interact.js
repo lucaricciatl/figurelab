@@ -1,13 +1,16 @@
 // Pointer / keyboard interaction: select, move, resize, rotate, crop, pan, zoom.
 import {
   state, PX_PER_MM, layerCenter, layerSize, layerBBox, layerDefaults, addLayer,
-  findLayer, selLayer, select, topLayerAt, hitLayer, rotPt, invRotPt, canRotate,
+  findLayer, selLayer, selLayers, selectionIds, select, selectMany, toggleSelected, withGroups, isSelected,
+  cutWith, isCuttable, snapshotLayer, selectionCenter, selectionBounds, tiltDistance,
+  rotateLayerAbout, tiltLayerAbout, scaleLayerBetween, resizedBounds, selectionGroupId, groupRecord,
+  topLayerAt, hitLayer, rotPt, invRotPt, canRotate, canTilt,
   beginGesture, endGesture, pushUndo, emit, changed, uid,
   arrowPoints, setArrowPoints, syncLineBounds, insertArrowPoint, gridCfg,
 } from './model.js';
 import {
   draw, docToScreen, screenToDoc, screenToMm, scalePxPerMm, handleDocPositions,
-  rotateHandleDoc, canvasState, cropHandleScreens, syncTextMetrics, warpHandleScreens,
+  rotateHandleDoc, tiltHandleDoc, selectionBox, canvasState, cropHandleScreens, syncTextMetrics, warpHandleScreens,
 } from './render.js';
 import { placementSize } from './assets.js';
 import { warpQuad, isWarped } from './warp.js';
@@ -249,6 +252,21 @@ function onDown(e) {
     const L = selLayer();
     if (L) {
       const rh = docToScreen(rotateHandleDoc(L));
+      if (canTilt(L)) {
+        const th = docToScreen(tiltHandleDoc(L));
+        if (Math.hypot(th.x - pos.x, th.y - pos.y) <= (drag.touch ? 26 : 12)) {
+          drag.mode = 'tilt';
+          drag.layerId = L.id;
+          drag.start = pos;
+          drag.tiltStart = { rotX: Number(L.rotX) || 0, rotY: Number(L.rotY) || 0 };
+          state.dragging = 'tilt';
+          beginGesture();
+          updateCursor(pos);
+          try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
+          draw();
+          return;
+        }
+      }
       if (canRotate(L) && Math.hypot(rh.x - pos.x, rh.y - pos.y) <= (drag.touch ? 26 : 12)) {
         startRotate(e, pos, L);
         return;
@@ -293,19 +311,91 @@ function onDown(e) {
         }
       }
     }
+    // armed by "Cut with shape…": the next shape clicked becomes the cutter
+    if (state.cutBase) {
+      const base = findLayer(state.cutBase);
+      const target = topLayerAt(state.doc, p, screenToMm(drag.touch ? 10 : 4));
+      state.cutBase = null;
+      if (base && target && target.id !== base.id && isCuttable(target)) {
+        cutWith(base, target);
+        state.doc.layers = state.doc.layers.filter(l => l.id !== target.id);
+        selectMany([base.id], base.id);
+        emit('toast', 'Cut out');
+        emit('layers'); emit('selection'); draw();
+      } else {
+        emit('toast', 'Cut cancelled');
+        draw();
+      }
+      updateCursor(pos);
+      return;
+    }
+
+    // a multi-selection (a group, or anything picked with shift/band) behaves as one object:
+    // its own resize handles, rotate grip and 3D grip
+    const picked = selectionIds();
+    if (picked.length > 1) {
+      const box = selectionBox();
+      if (box) {
+        const hs = handleDocPositions(box).map(h => ({ id: h.id, p: docToScreen(h) }));
+        const h = hs.find(h2 => Math.hypot(h2.p.x - pos.x, h2.p.y - pos.y) <= (drag.touch ? 20 : 8));
+        if (h && /^(n|s|e|w|nw|ne|se|sw)$/.test(h.id)) {
+          drag.mode = 'resize-many';
+          drag.handle = h.id;
+          drag.from = { x: box.x, y: box.y, w: box.w, h: box.h };
+          drag.many = picked.map(id => ({ id, snap: snapshotLayer(findLayer(id)) }));
+          state.dragging = 'resize';
+          beginGesture();
+          try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
+          updateCursor(pos);
+          draw();
+          return;
+        }
+        const rh = docToScreen(rotateHandleDoc(box));
+        const th = docToScreen(tiltHandleDoc(box));
+        const reach = pos.x !== undefined ? 12 : 12;
+        if (Math.hypot(rh.x - pos.x, rh.y - pos.y) <= reach) {
+          startManyRotate(pos);
+          return;
+        }
+        if (Math.hypot(th.x - pos.x, th.y - pos.y) <= reach) {
+          startManyTilt(pos, box);
+          return;
+        }
+      }
+    }
+
     const hit = topLayerAt(state.doc, p, screenToMm(drag.touch ? 10 : 4));
     if (hit) {
-      select(hit.id);
-      emit('selection');
+      // shift adds or removes; a grouped layer picks up the whole group
+      if (e.shiftKey) {
+        const ids = withGroups([hit.id]);
+        const cur = selectionIds();
+        const allIn = ids.every(id => cur.includes(id));
+        const next = allIn ? cur.filter(id => !ids.includes(id)) : [...cur, ...ids];
+        if (next.length) selectMany(next, hit.id); else select(null);
+        drag.mode = null;
+        draw();
+        return;
+      }
+      // pressing an object that is already part of the selection keeps the whole set, so a drag
+      // moves everything that is selected; pressing a new one selects it (or its group) first
+      if (isSelected(hit.id)) selectMany(selectionIds(), hit.id);
+      else selectMany(withGroups([hit.id]), hit.id);
       drag.mode = 'move'; drag.layerId = hit.id;
       drag.startDoc = p;
       drag.startLayer = JSON.parse(JSON.stringify(hit));
+      drag.startMany = selectionIds().map(id => ({ id, layer: JSON.parse(JSON.stringify(findLayer(id))) }));
       beginGesture();
       try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
       updateCursor();
       return;
     }
-    select(null); emit('selection'); drag.mode = null;
+    // empty canvas: start a selection band (click in place still clears the selection)
+    drag.mode = 'marquee';
+    drag.startDoc = p;
+    state.marquee = { x: p.x, y: p.y, w: 0, h: 0 };
+    drag.startMany = null;
+    try { canvasState.cv.setPointerCapture(e.pointerId); } catch (_) {}
     draw();
     return;
   }
@@ -359,6 +449,66 @@ function onMove(e) {
     return;
   }
 
+  if (drag.mode === 'marquee') {
+    const a = drag.startDoc;
+    state.marquee = {
+      x: Math.min(a.x, p.x), y: Math.min(a.y, p.y),
+      w: Math.abs(p.x - a.x), h: Math.abs(p.y - a.y),
+    };
+    canvasState.cv.style.cursor = 'crosshair';
+    draw();
+    return;
+  }
+
+  // the whole selection scaled from one box to another
+  if (drag.mode === 'resize-many') {
+    const to = resizedBounds(drag.from, drag.handle, p, drag.shift);
+    for (const e2 of drag.many) {
+      const L2 = findLayer(e2.id);
+      if (L2) scaleLayerBetween(L2, e2.snap, drag.from, to);
+    }
+    canvasState.cv.style.cursor = /^(n|s)$/.test(drag.handle) ? 'ns-resize'
+      : /^(e|w)$/.test(drag.handle) ? 'ew-resize' : 'nwse-resize';
+    emit('props-live');
+    draw();
+    return;
+  }
+
+  // the whole selection turning: no single layer to look up
+  if (drag.mode === 'rotate-many') {
+    const ps = drag.pivotScreen || docToScreen(drag.pivot);
+    const ang = Math.atan2(pos.y - ps.y, pos.x - ps.x) * 180 / Math.PI;
+    let delta = ang - drag.startAngle;
+    if (drag.shift) delta = Math.round(delta / 15) * 15;
+    for (const e2 of drag.many) {
+      const L2 = findLayer(e2.id);
+      if (L2) rotateLayerAbout(L2, e2.snap, drag.pivot, delta);
+    }
+    const gRot = groupRecord(selectionGroupId());
+    if (gRot) gRot.rot = Math.round(((drag.g0 || 0) + delta) * 10) / 10;
+    canvasState.cv.style.cursor = 'grabbing';
+    emit('props-live');
+    draw();
+    return;
+  }
+  if (drag.mode === 'tilt-many') {
+    const dx = pos.x - drag.start.x, dy = pos.y - drag.start.y;
+    let ay = dx * 0.55, ax = -dy * 0.55;
+    if (drag.shift) { ay = Math.round(ay / 15) * 15; ax = Math.round(ax / 15) * 15; }
+    ax = Math.max(-89, Math.min(89, ax));
+    ay = Math.max(-89, Math.min(89, ay));
+    for (const e2 of drag.many) {
+      const L2 = findLayer(e2.id);
+      if (L2) tiltLayerAbout(L2, e2.snap, drag.pivot, ax, ay, drag.dist);
+    }
+    const gTilt = groupRecord(selectionGroupId());
+    if (gTilt) { gTilt.rotX = ax; gTilt.rotY = ay; }
+    canvasState.cv.style.cursor = 'grabbing';
+    emit('props-live');
+    draw();
+    return;
+  }
+
   const L = findLayer(drag.layerId);
   if (!L) return;
 
@@ -376,7 +526,15 @@ function onMove(e) {
     state.guides = [];
     if (snapX !== null) state.guides.push({ axis: 'x', pos: snapX });
     if (snapY !== null) state.guides.push({ axis: 'y', pos: snapY });
-    applyDelta(L, drag.startLayer, dx, dy);
+    const many = drag.startMany && drag.startMany.length > 1 ? drag.startMany : null;
+    if (many) {
+      for (const e2 of many) {
+        const l2 = findLayer(e2.id);
+        if (l2) applyDelta(l2, e2.layer, dx, dy);
+      }
+    } else {
+      applyDelta(L, drag.startLayer, dx, dy);
+    }
   } else if (drag.mode === 'resize') {
     resizeTo(L, drag.startLayer, drag.handle, p, drag.shift, drag.startCenter);
   } else if (drag.mode === 'warp') {
@@ -387,6 +545,16 @@ function onMove(e) {
       x: cl((lp.x - L.x) / Math.max(0.01, L.w), -0.4, 1.4),
       y: cl((lp.y - L.y) / Math.max(0.01, L.h), -0.4, 1.4),
     };
+  } else if (drag.mode === 'tilt') {
+    // horizontal drag turns the layer about its vertical axis, vertical drag about the horizontal
+    const dx = pos.x - drag.start.x, dy = pos.y - drag.start.y;
+    const cl = v => Math.max(-89, Math.min(89, v));
+    let ry = drag.tiltStart.rotY + dx * 0.55;
+    let rx = drag.tiltStart.rotX - dy * 0.55;
+    if (drag.shift) { ry = Math.round(ry / 15) * 15; rx = Math.round(rx / 15) * 15; }
+    L.rotY = Math.round(cl(ry) * 10) / 10;
+    L.rotX = Math.round(cl(rx) * 10) / 10;
+    canvasState.cv.style.cursor = 'grabbing';
   } else if (drag.mode === 'rotate') {
     const ang = Math.atan2(p.y - drag.center.y, p.x - drag.center.x);
     let deg = drag.startRot + (ang - drag.startAngle) * 180 / Math.PI;
@@ -400,7 +568,8 @@ function onMove(e) {
     updateCropRect(L, pos, p);
   }
   draw();
-  if (drag.mode === 'move' || drag.mode === 'resize' || drag.mode === 'rotate') emit('props-live');
+  if (drag.mode === 'move' || drag.mode === 'resize' || drag.mode === 'rotate' || drag.mode === 'tilt'
+      || drag.mode === 'rotate-many' || drag.mode === 'tilt-many') emit('props-live');
 }
 
 function onUp(e) {
@@ -446,6 +615,23 @@ function onUp(e) {
     }
     setTool('select');
   }
+  if (wasMode === 'marquee') {
+    const m = state.marquee;
+    state.marquee = null;
+    if (m && (m.w > 0.3 || m.h > 0.3)) {
+      const hits = state.doc.layers.filter(L => {
+        if (!L.visible || L.locked) return false;
+        const b = layerBBox(L);
+        return b.x < m.x + m.w && b.x + b.w > m.x && b.y < m.y + m.h && b.y + b.h > m.y;
+      });
+      if (hits.length) selectMany(withGroups(hits.map(x => x.id)), hits[hits.length - 1].id);
+      else select(null);
+    } else {
+      select(null);
+    }
+    state.marquee = null;
+    draw();
+  }
   if (wasMode === 'crop-new') {
     const r = state.cropEdit?.rect;
     if (r && (r.w < 0.02 || r.h < 0.02)) state.cropEdit = null;
@@ -463,6 +649,17 @@ function onDblClick(e) {
   const p = screenToDoc(pos.x, pos.y);
   // double-clicking the rotate grip squares the layer back up
   const L = selLayer();
+  if (L && canTilt(L)) {
+    const th = docToScreen(tiltHandleDoc(L));
+    if (Math.hypot(th.x - pos.x, th.y - pos.y) <= 12) {
+      pushUndo();
+      L.rotX = 0; L.rotY = 0;
+      drag.mode = null;
+      changed(); emit('selection'); draw();
+      emit('toast', '3D tilt reset');
+      return;
+    }
+  }
   if (L && canRotate(L)) {
     const rh = docToScreen(rotateHandleDoc(L));
     if (Math.hypot(rh.x - pos.x, rh.y - pos.y) <= 12) {
@@ -921,6 +1118,7 @@ function fitSelectionToPage(L) {
 
 // ------------------------------------------------------------------ cursor
 export function updateCursor(pos) {
+  if (state.cutBase) { canvasState.cv.style.cursor = 'crosshair'; return; }
   const cv = canvasState.cv;
   if (!cv) return;
   if (drag.mode === 'pan') { cv.style.cursor = 'grabbing'; return; }
@@ -934,8 +1132,24 @@ export function updateCursor(pos) {
     return;
   }
   if (state.tool === 'select' && pos) {
-    const L = selLayer();
+    const L = selectionIds().length === 1 ? selLayer() : null;
     if (L) {
+      if (canTilt(L)) {
+        const th = docToScreen(tiltHandleDoc(L));
+        if (Math.hypot(th.x - pos.x, th.y - pos.y) <= 12) {
+          cv.style.cursor = drag.mode === 'tilt' ? 'grabbing' : 'grab';
+          return;
+        }
+      }
+      const box = selectionBox();
+      if (box && selectionIds().length > 1) {
+        const mh = docToScreen(rotateHandleDoc(box));
+        const mt = docToScreen(tiltHandleDoc(box));
+        if (Math.hypot(mh.x - pos.x, mh.y - pos.y) <= 12 || Math.hypot(mt.x - pos.x, mt.y - pos.y) <= 12) {
+          cv.style.cursor = 'grab';
+          return;
+        }
+      }
       if (canRotate(L)) {
         const rh = docToScreen(rotateHandleDoc(L));
         if (Math.hypot(rh.x - pos.x, rh.y - pos.y) <= 12) {
@@ -983,38 +1197,75 @@ function createClickLayer(type, p) {
   draw();
 }
 
+// ------------------------------------------------------------------ rotating a selection as one
+function startManyRotate(pos) {
+  const pivot = selectionCenter();
+  if (!pivot) return;
+  drag.mode = 'rotate-many';
+  drag.pivot = pivot;
+  // angles are measured on screen (the pivot is in mm, the pointer in px)
+  drag.pivotScreen = docToScreen(pivot);
+  drag.startAngle = Math.atan2(pos.y - drag.pivotScreen.y, pos.x - drag.pivotScreen.x) * 180 / Math.PI;
+  drag.many = selectionIds().map(id => ({ id, snap: snapshotLayer(findLayer(id)) }));
+  drag.g0 = (groupRecord(selectionGroupId()) || {}).rot || 0;
+  state.dragging = 'rotate-many';
+  beginGesture();
+  try { canvasState.cv.setPointerCapture(drag.pointerId); } catch (_) {}
+  draw();
+}
+
+function startManyTilt(pos, box) {
+  const pivot = selectionCenter();
+  if (!pivot) return;
+  drag.mode = 'tilt-many';
+  drag.pivot = pivot;
+  drag.start = pos;
+  drag.dist = tiltDistance(selectionBounds());
+  drag.many = selectionIds().map(id => ({ id, snap: snapshotLayer(findLayer(id)) }));
+  drag.tiltStart = { rotX: 0, rotY: 0 };
+  state.dragging = 'tilt-many';
+  beginGesture();
+  try { canvasState.cv.setPointerCapture(drag.pointerId); } catch (_) {}
+  draw();
+}
+
 // ------------------------------------------------------------------ alignment
+// Align every selected layer to the page (one undo entry).
 export function alignSelection(how) {
-  const L = selLayer();
-  if (!L) return;
+  const layers = selLayers();
+  if (!layers.length) return;
   pushUndo();
   const d = state.doc;
-  const b = layerBBox(L);
-  if (L.type === 'line' || L.type === 'arrow') {
-    const dx = how === 'left' ? -b.x : how === 'hcenter' ? d.widthMm / 2 - (b.x + b.w / 2) : d.widthMm - (b.x + b.w);
-    const dy = how === 'top' ? -b.y : how === 'vcenter' ? d.heightMm / 2 - (b.y + b.h / 2) : d.heightMm - (b.y + b.h);
-    L.x1 += how === 'left' || how === 'hcenter' || how === 'right' ? dx : 0;
-    L.x2 += how === 'left' || how === 'hcenter' || how === 'right' ? dx : 0;
-    L.y1 += how === 'top' || how === 'vcenter' || how === 'bottom' ? dy : 0;
-    L.y2 += how === 'top' || how === 'vcenter' || how === 'bottom' ? dy : 0;
-    normalizeLine(L);
-  } else {
-    if (how === 'left') L.x = 0;
-    if (how === 'hcenter') L.x = d.widthMm / 2 - L.w / 2;
-    if (how === 'right') L.x = d.widthMm - L.w;
-    if (how === 'top') L.y = 0;
-    if (how === 'vcenter') L.y = d.heightMm / 2 - L.h / 2;
-    if (how === 'bottom') L.y = d.heightMm - L.h;
+  for (const L of layers) {
+    const b = layerBBox(L);
+    if (L.type === 'line' || L.type === 'arrow') {
+      const dx = how === 'left' ? -b.x : how === 'hcenter' ? d.widthMm / 2 - (b.x + b.w / 2) : d.widthMm - (b.x + b.w);
+      const dy = how === 'top' ? -b.y : how === 'vcenter' ? d.heightMm / 2 - (b.y + b.h / 2) : d.heightMm - (b.y + b.h);
+      L.x1 += how === 'left' || how === 'hcenter' || how === 'right' ? dx : 0;
+      L.x2 += how === 'left' || how === 'hcenter' || how === 'right' ? dx : 0;
+      L.y1 += how === 'top' || how === 'vcenter' || how === 'bottom' ? dy : 0;
+      L.y2 += how === 'top' || how === 'vcenter' || how === 'bottom' ? dy : 0;
+      normalizeLine(L);
+    } else {
+      if (how === 'left') L.x = 0;
+      if (how === 'hcenter') L.x = d.widthMm / 2 - L.w / 2;
+      if (how === 'right') L.x = d.widthMm - L.w;
+      if (how === 'top') L.y = 0;
+      if (how === 'vcenter') L.y = d.heightMm / 2 - L.h / 2;
+      if (how === 'bottom') L.y = d.heightMm - L.h;
+    }
   }
   changed(); emit('selection'); draw();
 }
 
 export function nudge(dx, dy) {
-  const L = selLayer();
-  if (!L) return;
+  const layers = selLayers();
+  if (!layers.length) return;
   pushUndo();
-  if (L.type === 'line' || L.type === 'arrow') {
-    L.x1 += dx; L.x2 += dx; L.y1 += dy; L.y2 += dy; normalizeLine(L);
-  } else { L.x += dx; L.y += dy; }
+  for (const L of layers) {
+    if (L.type === 'line' || L.type === 'arrow') {
+      L.x1 += dx; L.x2 += dx; L.y1 += dy; L.y2 += dy; normalizeLine(L);
+    } else { L.x += dx; L.y += dy; }
+  }
   changed(); emit('selection'); draw();
 }
