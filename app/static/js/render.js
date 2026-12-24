@@ -9,7 +9,7 @@ import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
 import { frameShape, frameCmds, frameRadius, tracePath } from './frame.js';
 import { shapeCmds } from './cut.js';
-import { hasBend, bendPoint, bendBounds, canBend, bendAxis } from './bend.js';
+import { hasBend, bendPoint, bendBounds, canBend, bendAxis, bendCamera } from './bend.js';
 import { isWarped, has3d, isDeformed, layerQuad, warpQuad, quadToLocal, drawWarped, drawMapped, squareToQuad, mapPoint } from './warp.js';
 
 // Frame outline of an image/icon layer, or null when it is a plain rectangle.
@@ -137,16 +137,33 @@ function paintImage(ctx, L) {
 // The mapping every deformed layer is drawn through: bend (local mm) composed with the
 // quad/tilt (normalised). Returns (u,v) -> local mm.
 export function layerMesh(L) {
-  const m = squareToQuad(layerQuad(L));
   const w = Math.max(1e-3, L.w), h = Math.max(1e-3, L.h);
-  // the quad is normalised, the mesh painter wants local millimetres
-  const toLocal = (p, z) => ({ x: p.x * w, y: p.y * h, z: z || 0 });
-  if (!hasBend(L)) return (u, v) => toLocal(mapPoint(m, u, v), 0);
+  if (!hasBend(L)) {
+    // flat sheet: the tilt is a homography of the box, which is exactly a rotation + projection
+    const m = squareToQuad(layerQuad(L));
+    return (u, v) => { const q = mapPoint(m, u, v); return { x: q.x * w, y: q.y * h, z: 0 }; };
+  }
+  // bent sheet: build the point in 3D (deform → bend → tilt) and project it once. Applying the
+  // tilt homography to already-bent 2D coordinates threw the bend's depth away, which is exactly
+  // why a tilted bend still looked flat.
+  const mq = squareToQuad(warpQuad(L));
+  const ax = (Number(L.rotX) || 0) * Math.PI / 180;
+  const ay = (Number(L.rotY) || 0) * Math.PI / 180;
+  const cx = Math.cos(ax), sx = Math.sin(ax);
+  const cy = Math.cos(ay), sy = Math.sin(ay);
+  const D = bendCamera(L);
   return (u, v) => {
     const b = bendPoint(L, u, v);
-    // the depth of the bent sheet is what the shading needs, so it travels with the point
-    const q = mapPoint(m, b.x / w, b.y / h);
-    return toLocal(q, b.z);
+    const q = mapPoint(mq, b.x / w, b.y / h);       // manual deform, still flat
+    const x0 = q.x * w - w / 2;
+    const y0 = q.y * h - h / 2;
+    const z0 = b.z;
+    const y1 = y0 * cx - z0 * sx;                    // tilt about X
+    const z1 = y0 * sx + z0 * cx;
+    const x2 = x0 * cy + z1 * sy;                    // then about Y
+    const z2 = -x0 * sy + z1 * cy;
+    const f = D / Math.max(1e-6, D - z2);
+    return { x: x2 * f + w / 2, y: y1 * f + h / 2, z: z2 };
   };
 }
 

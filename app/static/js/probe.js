@@ -7,7 +7,7 @@ import {
   selectionIds, selectMany, withGroups, groupSelection, ungroupSelection, removeSelection, cutSelection,
   selectionBounds, selectionGroupId, groupRecord,
 } from './model.js';
-import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry, rotateHandleDoc, tiltHandleDoc, selectionBox, handleDocPositions, layerRasterBox, headSize, headTrim, trimSegments, drawGrid } from './render.js';
+import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry, rotateHandleDoc, tiltHandleDoc, selectionBox, handleDocPositions, layerRasterBox, layerMesh, headSize, headTrim, trimSegments, drawGrid } from './render.js';
 import { renderLayers, renderInspector } from './inspector.js';
 import { moveSelectionZ } from './ctxmenu.js';
 import { fitPage, enterCrop, applyCrop, setTool, setLineTool } from './interact.js';
@@ -627,6 +627,19 @@ export async function run() {
     check('Bend 3 ripple moves in depth, lean foreshortens the height',
       Math.abs(waveBox.w - flatBox.w) < 0.5 && archBox.h < flatBox.h - 1 && Math.abs(wz) > 1,
       { waveW: +waveBox.w.toFixed(2), archH: +archBox.h.toFixed(2), rippleZ: +wz.toFixed(2) });
+
+    // a tilt must act on the bent surface in 3D, not on a flat picture of it
+    L.bend = { kind: 'arc', amount: 0.6 };
+    L.rotY = 0;
+    const z0 = layerMesh(L)(0.15, 0.5).z;   // off-centre: the middle of a curl sits at z = 0
+    const w0 = layerRasterBox(L).w;
+    L.rotY = 40;
+    const z1 = layerMesh(L)(0.15, 0.5).z;
+    const w1 = layerRasterBox(L).w;
+    check('Bend 4b a tilt moves a bent sheet in depth',
+      Math.abs(z1 - z0) > 2 && Math.abs(w1 - w0) > 2,
+      { zFlat: +z0.toFixed(2), zTilted: +z1.toFixed(2), wFlat: +w0.toFixed(1), wTilted: +w1.toFixed(1) });
+    L.rotY = 0;
 
     // a bent layer reaches SVG as a baked raster, never as a plain <rect>
     L.bend = { kind: 'arc', amount: 0.5 };
