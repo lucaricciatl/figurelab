@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(APP_DIR, "static")
-BUILD_TAG = "0.6.13"
+BUILD_TAG = "0.6.15"
 # When the app is hosted beyond loopback, FL_TOKEN gates "/" and "/api/*".
 # The token may be supplied once as ?token=... and is then kept in a cookie.
 TOKEN = os.environ.get("FL_TOKEN", "").strip()

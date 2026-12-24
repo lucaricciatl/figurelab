@@ -5,7 +5,7 @@ import { renderToCanvas, renderLayerRaster, renderDeformedRaster, syncTextMetric
 import { getAsset } from './assets.js';
 import { shiftCmds, pathD } from './frame.js';
 import { isWarped, isDeformed, has3d } from './warp.js';
-import { shapeCmds } from './cut.js';
+import { shapeCmds, hasPerCorner } from './cut.js';
 import { hasBend } from './bend.js';
 import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
 import { richToSVG } from './richtext.js';
@@ -210,6 +210,13 @@ function layerToSVG(L, dpi) {
     case 'rect': {
       const c = layerCenter(L);
       const dash = dashAttr(L);
+      if (hasPerCorner(L)) {
+        // one radius per corner: <rect> cannot say that, so the outline goes out as a path
+        const d = pathD(shiftCmds(shapeCmds(L), L.x, L.y));
+        inner = `<path d="${d}" fill="${L.fillOn ? L.fill : 'none'}" stroke="${L.strokeOn ? L.stroke : 'none'}"` +
+          ` stroke-width="${fmt(L.strokeW)}" stroke-linejoin="round"${dash}${rotAttr(L, c.x, c.y)}/>`;
+        return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
+      }
       inner = `<rect x="${fmt(L.x)}" y="${fmt(L.y)}" width="${fmt(L.w)}" height="${fmt(L.h)}"` +
         (L.radius ? ` rx="${fmt(L.radius)}"` : '') +
         ` fill="${L.fillOn ? L.fill : 'none'}" stroke="${L.strokeOn ? L.stroke : 'none'}"` +

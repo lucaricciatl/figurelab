@@ -48,19 +48,27 @@ export function frameRadius(L) {
 }
 
 function rounded(w, h, r) {
-  const k = KAPPA * r;
-  return [
-    { t: 'M', x: r, y: 0 },
-    { t: 'L', x: w - r, y: 0 },
-    { t: 'C', x1: w - r + k, y1: 0, x2: w, y2: r - k, x: w, y: r },
-    { t: 'L', x: w, y: h - r },
-    { t: 'C', x1: w, y1: h - r + k, x2: w - r + k, y2: h, x: w - r, y: h },
-    { t: 'L', x: r, y: h },
-    { t: 'C', x1: r - k, y1: h, x2: 0, y2: h - r + k, x: 0, y: h - r },
-    { t: 'L', x: 0, y: r },
-    { t: 'C', x1: 0, y1: r - k, x2: r - k, y2: 0, x: r, y: 0 },
-    { t: 'Z' },
-  ];
+  return roundedCorners(w, h, [r, r, r, r]);
+}
+
+// A rectangle whose four corners can have their own radius: [top-left, top-right, bottom-right, bottom-left].
+// Zero on a corner leaves it square, so one side of a panel can stay flush with a frame.
+export function roundedCorners(w, h, radii) {
+  const cap = Math.min(w, h) / 2;
+  const [tl, tr, br, bl] = (radii || []).map(r => clamp(Number(r) || 0, 0, cap));
+  const kt = KAPPA * tr, kb = KAPPA * br, kl = KAPPA * bl, k0 = KAPPA * tl;
+  const out = [];
+  out.push({ t: 'M', x: tl, y: 0 });
+  out.push({ t: 'L', x: w - tr, y: 0 });
+  if (tr > 0.001) out.push({ t: 'C', x1: w - tr + kt, y1: 0, x2: w, y2: tr - kt, x: w, y: tr });
+  out.push({ t: 'L', x: w, y: h - br });
+  if (br > 0.001) out.push({ t: 'C', x1: w, y1: h - br + kb, x2: w - br + kb, y2: h, x: w - br, y: h });
+  out.push({ t: 'L', x: bl, y: h });
+  if (bl > 0.001) out.push({ t: 'C', x1: bl - kl, y1: h, x2: 0, y2: h - bl + kl, x: 0, y: h - bl });
+  out.push({ t: 'L', x: 0, y: tl });
+  if (tl > 0.001) out.push({ t: 'C', x1: 0, y1: tl - k0, x2: tl - k0, y2: 0, x: tl, y: 0 });
+  out.push({ t: 'Z' });
+  return out;
 }
 
 function ellipsePath(cx, cy, rx, ry) {
@@ -80,6 +88,10 @@ export function frameCmds(shape, w, h, radius = 0) {
   const W = Math.max(0.01, w), H = Math.max(0.01, h);
   switch (shape) {
     case 'round': {
+      if (Array.isArray(radius)) {
+        if (!radius.some(r => (Number(r) || 0) > 0.001)) break;
+        return roundedCorners(W, H, radius);
+      }
       const r = clamp(radius, 0, frameMaxRadius('round', W, H));
       if (r <= 0.001) break;
       return rounded(W, H, r);

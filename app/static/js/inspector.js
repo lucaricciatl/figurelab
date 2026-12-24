@@ -12,6 +12,7 @@ import { openFontPicker, weightsFor, splitFamily, fontStack, fonts as fontLib } 
 import { draw, syncTextMetrics } from './render.js';
 import { enterCrop, applyCrop, cancelCrop, setTool, enterWarp, applyWarp, cancelWarp, applyLinePreset, alignSelection } from './interact.js';
 import { BEND_KINDS, bendCfg, hasBend, canBend, bendAnchor } from './bend.js';
+import { hasPerCorner } from './cut.js';
 import { thumbUrl, getAsset, placementSize, retintSvgAsset } from './assets.js';
 import { FRAME_SHAPES, frameRadius, frameMaxRadius, frameSeedRadius } from './frame.js';
 import { isWarped } from './warp.js';
@@ -304,6 +305,10 @@ export function renderInspector() {
           b2.append(unitRow('Width', numInput({ value: (prim.strokeW || 0) * MM_TO_PT, step: 0.25, min: 0, max: 40,
             onInput: v => forEachSel(l => { if (l.stroke !== undefined) l.strokeW = v * PT_TO_MM; }) }), 'pt'));
         }
+        if (many.some(l => l.type === 'rect')) {
+          b2.append(unitRow('Corner', numInput({ value: prim.radius || 0, step: 0.5, min: 0, max: 60,
+            onInput: v => { pushUndo(); forEachSel(l => { if (l.type === 'rect') { l.radius = v; l.corners = undefined; } }); } }), 'mm'));
+        }
         const bendable = many.filter(l => canBend(l));
         if (bendable.length) {
           const pb = prim.bend && prim.bend.kind ? prim.bend : { kind: 'arc', amount: 0 };
@@ -549,7 +554,27 @@ export function renderInspector() {
       b.append(unitRow('Width', numInput({ value: L.strokeW * MM_TO_PT, step: 0.25, min: 0, max: 40, onInput: v => { L.strokeW = v * PT_TO_MM; changed(); } }), 'pt'));
       dashControls(b, L);
       if (L.type === 'rect') {
-        b.append(unitRow('Corner', numInput({ value: L.radius || 0, step: 0.5, min: 0, max: 60, onInput: v => { L.radius = v; changed(); } }), 'mm'));
+        b.append(unitRow('Corner', numInput({ value: L.radius || 0, step: 0.5, min: 0, max: 60,
+          onInput: v => { L.radius = v; changed(); } }), 'mm'));
+        // rounding one corner at a time: a panel can stay flush on the side that meets the frame
+        const perOn = Array.isArray(L.corners) && L.corners.length === 4 && hasPerCorner(L);
+        b.append(row('Per corner', checkbox('', perOn, () => {
+          pushUndo();
+          if (perOn) { L.corners = undefined; }
+          else {
+            const r = Math.max(0, Math.min(L.radius || 0, Math.min(L.w, L.h) / 2));
+            L.corners = [r, r, r, r];
+            L.radius = 0;
+          }
+          changed(); emit('selection'); renderInspector(); draw();
+        })));
+        if (perOn) {
+          const names = ['Top left', 'Top right', 'Bottom right', 'Bottom left'];
+          L.corners.forEach((v, i) => {
+            b.append(unitRow(names[i], numInput({ value: v, step: 0.5, min: 0, max: 60,
+              onInput: x => { L.corners[i] = x; changed(); } }), 'mm'));
+          });
+        }
       }
     }));
   }

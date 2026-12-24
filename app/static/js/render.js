@@ -8,7 +8,7 @@ import { fontStack } from './fonts.js';
 import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
 import { frameShape, frameCmds, frameRadius, tracePath } from './frame.js';
-import { shapeCmds } from './cut.js';
+import { shapeCmds, hasPerCorner } from './cut.js';
 import { hasBend, bendPoint, bendBounds, canBend, bendAxis, bendCamera } from './bend.js';
 import { isWarped, has3d, isDeformed, layerQuad, warpQuad, quadToLocal, drawWarped, drawMapped, squareToQuad, mapPoint } from './warp.js';
 
@@ -193,8 +193,10 @@ function paintShape(ctx, L) {
   }
   if (L.type === 'rect') {
     const r = Math.max(0, Math.min(L.radius || 0, Math.min(L.w, L.h) / 2));
+    const perCorner = Array.isArray(L.corners) && L.corners.length === 4 && hasPerCorner(L);
     ctx.beginPath();
-    if (r > 0 && ctx.roundRect) ctx.roundRect(0, 0, L.w, L.h, r);
+    if (perCorner) tracePath(ctx, shapeCmds(L));
+    else if (r > 0 && ctx.roundRect) ctx.roundRect(0, 0, L.w, L.h, r);
     else ctx.rect(0, 0, L.w, L.h);
     if (L.fillOn) { ctx.fillStyle = L.fill; ctx.fill(); }
     if (L.strokeOn && L.strokeW > 0) {

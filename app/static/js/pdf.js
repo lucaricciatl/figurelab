@@ -7,7 +7,7 @@ import { layoutRich, SCRIPT } from './richtext.js';
 import { headGeometry, rasterLayerToCanvas, renderDeformedRaster, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
 import { shiftCmds } from './frame.js';
 import { isWarped, isDeformed, has3d } from './warp.js';
-import { shapeCmds } from './cut.js';
+import { shapeCmds, hasPerCorner } from './cut.js';
 import { hasBend } from './bend.js';
 import { standardPdfFamily } from './fonts.js';
 
@@ -385,6 +385,13 @@ export async function buildPDF(opts = {}) {
         }
         if (L.type === 'ellipse') {
           page.ellipse(L.x + L.w / 2, L.y + L.h / 2, L.w / 2, L.h / 2, {
+            fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
+            lw: L.strokeW, dash: dashArray(L), alpha, blend,
+          });
+          break;
+        }
+        if (hasPerCorner(L)) {
+          page.cmdsPath(shiftCmds(shapeCmds(L), L.x, L.y), {
             fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
             lw: L.strokeW, dash: dashArray(L), alpha, blend,
           });

@@ -236,6 +236,11 @@ the node list in the inspector. With three or more nodes the same `curve` value 
 corner radius in mm, so the same control gives a sharp elbow (0) or a rounded routing (4–8).
 Each node's X/Y can be typed exactly.
 
+**Rounded rectangles** — Corner (mm) in Fill & stroke rounds all four corners (capped at half the
+short side). Tick **Per corner** to give each corner its own radius — 18/0/0/0 rounds a single corner,
+0/12/12/0 keeps the left side flush against a frame — and the exporter writes such a shape as a path in
+SVG and PDF, since `<rect rx>` can only carry one radius.
+
 **Transform** — move, eight-handle resize (Shift keeps the aspect ratio), rotate about the
 centre (Shift snaps to 15°). Moving snaps to the page edges/centre and to other layers'
 edges/centres, with magenta guides; hold Alt to defeat snapping.

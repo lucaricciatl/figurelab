@@ -635,6 +635,40 @@ export async function run() {
     draw();
   }
 
+  // ---------------------------------------------------------------- rounded rectangles
+  {
+    const { shapeCmds, cornerRadii, hasPerCorner } = await import('./cut.js');
+    const R = layerDefaults('rect', { x: 20, y: 20, w: 60, h: 40, fill: '#ffffff', strokeOn: true, name: 'corner' });
+    R.radius = 6;
+    const uniform = cornerRadii(R);
+    const uniCmds = shapeCmds(R);
+    R.radius = 0;
+    R.corners = [18, 0, 0, 0];
+    const oneCorner = shapeCmds(R);
+    R.corners = [0, 12, 12, 0];
+    const twoCorners = shapeCmds(R);
+    const curveCount = cmds => cmds.filter(c => c.t === 'C').length;
+    const capTest = (() => { const t = layerDefaults('rect', { x: 0, y: 0, w: 10, h: 6, name: 'cap' }); t.radius = 99; return cornerRadii(t); })();
+    check('Round 1 rectangles round corner by corner',
+      uniform.every(r => Math.abs(r - 6) < 1e-6) && curveCount(uniCmds) === 4
+      && curveCount(oneCorner) === 1 && curveCount(twoCorners) === 2
+      && capTest.every(r => Math.abs(r - 3) < 1e-6) && hasPerCorner(R),
+      { uniform: uniform[0], curvesUniform: curveCount(uniCmds), curvesOne: curveCount(oneCorner),
+        curvesTwo: curveCount(twoCorners), capped: capTest[0] });
+
+    // the SVG must not fall back to <rect rx>, which can only carry one radius
+    state.doc.layers = [R];
+    R.corners = [18, 0, 0, 0];
+    state.sel = R.id; state.selIds = [R.id];
+    const svg = (await import('./export.js')).buildSVG();
+    const markup = typeof svg === 'string' ? svg : (svg.svg || svg.markup || '');
+    const asPath = /<path d="M 38 20/.test(markup) || /<path d="M 38 /.test(markup);
+    check('Round 2 a per-corner rectangle leaves as a path, not as <rect rx>',
+      asPath && !/<rect [^>]*rx="18"/.test(markup), { asPath });
+    state.doc.layers = [];
+    draw();
+  }
+
   // ---------------------------------------------------------------- apply to a whole selection
   {
     const { renderInspector } = await import('./inspector.js');

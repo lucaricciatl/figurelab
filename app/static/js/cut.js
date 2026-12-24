@@ -32,10 +32,26 @@ export function holeCmds(h) {
 }
 
 // Base outline plus every hole, as one list of M / L / C / Z commands.
+// Radius of each corner of a rectangle: [top-left, top-right, bottom-right, bottom-left].
+// `corners` holds the four values when they were set one by one, otherwise `radius` applies to all.
+export function cornerRadii(L, w = L.w, h = L.h) {
+  const cap = Math.max(0, Math.min(w, h) / 2);
+  const clampR = v => Math.max(0, Math.min(Number(v) || 0, cap));
+  if (Array.isArray(L.corners) && L.corners.length === 4) return L.corners.map(clampR);
+  const r = clampR(L.radius || 0);
+  return [r, r, r, r];
+}
+
+export function hasPerCorner(L) {
+  if (!Array.isArray(L.corners) || L.corners.length !== 4) return false;
+  const r = cornerRadii(L);
+  return new Set(r.map(v => v.toFixed(3))).size > 1;
+}
+
 export function shapeCmds(L) {
   const base = L.type === 'ellipse'
     ? frameCmds('ellipse', L.w, L.h, 0)
-    : frameCmds((L.radius || 0) > 0 ? 'round' : 'rect', L.w, L.h, L.radius || 0);
+    : frameCmds(cornerRadii(L).some(r => r > 0) ? 'round' : 'rect', L.w, L.h, cornerRadii(L));
   const cuts = Array.isArray(L.cuts) ? L.cuts : [];
   let out = base;
   for (const h of cuts) out = out.concat(holeCmds(h));
