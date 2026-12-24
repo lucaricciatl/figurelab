@@ -528,6 +528,7 @@ body { -webkit-touch-callout: none; }
 .ctxlist.inline .ctxitem { padding-left: 16px; }
 
 .minibtn[disabled] { opacity: .3; pointer-events: none; }
+.minibtn.off { opacity: .32; }
 
 /* inspector: group members and the "inside a group" bar */
 .members { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px; }
@@ -544,3 +545,15 @@ body { -webkit-touch-callout: none; }
   background: #1b2534; border: 1px solid #2b4568; border-radius: 7px;
   font-size: 11.5px; color: #bcd3f5;
 }
+
+/* a labelled action row: the glyphs were rendering as empty boxes in some fonts */
+.layeractions {
+  display: flex; gap: 4px; padding: 5px 8px 6px; border-bottom: 1px solid var(--line);
+}
+.layeractions .act {
+  flex: 1; padding: 5px 4px; border-radius: 6px; cursor: pointer;
+  background: #1d232c; color: var(--fg); border: 1px solid #2b323d;
+  font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: .01em;
+}
+.layeractions .act:hover { background: #262e39; border-color: #3a4453; }
+.layeractions .act.off { opacity: .38; }

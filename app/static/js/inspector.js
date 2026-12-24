@@ -293,6 +293,12 @@ export function renderInspector() {
           renderLayers(); renderInspector(); draw();
         }));
       }
+      b.append(btn('Merge into one object', async () => {
+        const { mergeSelection } = await import('./merge.js');
+        const merged = await mergeSelection();
+        if (merged) emit('toast', 'Merged into one object');
+        renderLayers(); renderInspector(); draw();
+      }));
       const align = h('div', 'chips');
       for (const [how, label, title2] of [
         ['left', 'Left', 'Align left'], ['hcenter', 'Centre', 'Centre horizontally'], ['right', 'Right', 'Align right'],
@@ -1055,31 +1061,56 @@ export function renderLayers() {
 // is not rebuilt (a shift-click on the canvas only refreshes the inspector).
 export function syncLayerButtons() {
   const layers = selLayers();
-  const gB = $('#btnGroup'), uB = $('#btnUngroup'), cB = $('#btnCut');
-  if (gB) gB.disabled = layers.length < 2;
-  if (uB) uB.disabled = !layers.some(l => l.gid);
-  if (cB) cB.disabled = layers.filter(l => l.type === 'rect' || l.type === 'ellipse').length < 2;
+  const set = (id, ok) => {
+    const b = $(id);
+    if (!b) return;
+    b.classList.toggle('off', !ok);
+    b.setAttribute('aria-disabled', ok ? 'false' : 'true');
+  };
+  set('#btnGroup', layers.length >= 2);
+  set('#btnUngroup', layers.some(l => l.gid));
+  set('#btnCut', layers.filter(l => l.type === 'rect' || l.type === 'ellipse').length >= 2);
+  set('#btnMerge', layers.length >= 1);
 }
 
 // toolbar buttons for layers panel
 export function wireLayerPanel() {
   const gBtn = $('#btnGroup');
   if (gBtn) gBtn.addEventListener('click', () => {
-    if (selectionIds().length < 2) return;
+    if (selectionIds().length < 2) {
+      emit('toast', 'Select two or more objects, then press Group');
+      return;
+    }
     groupSelection();
+    syncLayerButtons();
     renderLayers(); renderInspector(); draw();
   });
   const uBtn = $('#btnUngroup');
   if (uBtn) uBtn.addEventListener('click', () => {
-    if (!ungroupSelection()) return;
+    if (!ungroupSelection()) {
+      emit('toast', 'Nothing grouped in the selection');
+      return;
+    }
+    syncLayerButtons();
     renderLayers(); renderInspector(); draw();
   });
   const cBtn = $('#btnCut');
   if (cBtn) cBtn.addEventListener('click', async () => {
     const { cutSelection } = await import('./model.js');
     const n = cutSelection();
-    if (!n) emit('toast', 'Select two shapes: the top one is cut out of the others');
-    else emit('toast', `Cut — the top shape was used as the cutter`);
+    emit('toast', n ? 'Cut — the top shape was used as the cutter'
+      : 'Select two shapes: the top one is cut out of the others');
+    renderLayers(); renderInspector(); draw();
+  });
+  const mBtn = $('#btnMerge');
+  if (mBtn) mBtn.addEventListener('click', async () => {
+    if (!selLayers().length) {
+      emit('toast', 'Select the objects to merge');
+      return;
+    }
+    const { mergeSelection } = await import('./merge.js');
+    const merged = await mergeSelection();
+    if (merged) emit('toast', `Merged into one object (${Math.round(merged.w)} × ${Math.round(merged.h)} mm)`);
     renderLayers(); renderInspector(); draw();
   });
   $('#btnDupe').addEventListener('click', () => {

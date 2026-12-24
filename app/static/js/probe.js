@@ -594,6 +594,57 @@ export async function run() {
     draw();
   }
 
+  // ---------------------------------------------------------------- Merge: many objects -> one
+  {
+    const { mergeSelection } = await import('./merge.js');
+    setTool('select');
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const a = layerDefaults('rect', { x: 30, y: 30, w: 40, h: 26, fill: '#cfd9ff', strokeOn: true, name: 'A' });
+    const b = layerDefaults('ellipse', { x: 70, y: 40, w: 34, h: 26, fill: '#ffd9c9', strokeOn: true, name: 'B' });
+    state.doc.layers.push(a, b);
+    selectMany([a.id, b.id], b.id);
+    fitPage(); draw();
+    const box = selectionBounds();
+    check('Merge 1 the Merge button is live with a selection',
+      !!document.querySelector('#btnMerge') && !document.querySelector('#btnMerge').classList.contains('off'),
+      { off: document.querySelector('#btnMerge').classList.contains('off') });
+
+    const merged = await mergeSelection();
+    check('Merge 2 the selection becomes a single image object',
+      !!merged && state.doc.layers.length === 1 && state.doc.layers[0].type === 'image'
+      && Math.abs(merged.w - box.w) < 0.6 && Math.abs(merged.h - box.h) < 0.6,
+      merged ? { type: merged.type, w: +merged.w.toFixed(1), h: +merged.h.toFixed(1), was: +box.w.toFixed(1) } : null);
+
+    const asset = state.assets.get(merged.assetId);
+    const wantW = Math.round(merged.w * 300 / 25.4);
+    check('Merge 3 the merge raster is 300 dpi across the union box',
+      !!asset && Math.abs(asset.width - wantW) <= 1,
+      { px: asset ? asset.width : null, want: wantW });
+
+    undo();
+    const back = state.doc.layers;
+    check('Merge 4 undo brings the separate objects back',
+      back.length === 2 && back.every(l => l.type !== 'image'), { kinds: back.map(l => l.type) });
+
+    // merging a group also drops its record
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const g1 = layerDefaults('rect', { x: 20, y: 20, w: 20, h: 14 });
+    const g2 = layerDefaults('rect', { x: 50, y: 20, w: 20, h: 14 });
+    state.doc.layers.push(g1, g2);
+    selectMany([g1.id, g2.id], g2.id);
+    groupSelection('G');
+    await mergeSelection();
+    check('Merge 5 merging a group leaves no stale group record',
+      state.doc.layers.length === 1 && (state.doc.groups || []).length === 0,
+      { layers: state.doc.layers.length, groups: (state.doc.groups || []).length });
+
+    state.doc.layers = [];
+    state.doc.groups = [];
+    draw();
+  }
+
   // ---------------------------------------------------------------- U. a group is one object
   {
     setTool('select');

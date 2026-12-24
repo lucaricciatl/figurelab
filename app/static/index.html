@@ -13,7 +13,7 @@
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/static/icon.svg" />
 <title>FigureLab — scientific figure editor</title>
-<link rel="stylesheet" href="/static/css/app.css?v=0.5.2" />
+<link rel="stylesheet" href="/static/css/app.css?v=0.5.5" />
 </head>
 <body data-view="gallery">
 
@@ -144,14 +144,17 @@
         <span>Layers</span>
         <span id="layerCount" class="count">0</span>
         <div class="spacer"></div>
-        <button id="btnGroup" class="minibtn" title="Group the selection (Ctrl/⌘+G)" disabled>⧈</button>
-        <button id="btnUngroup" class="minibtn" title="Ungroup (Ctrl/⌘+Shift+G)" disabled>⧅</button>
-        <button id="btnCut" class="minibtn" title="Cut the top shape out of the one below (minus front)" disabled>✂</button>
         <button id="btnDupe" class="minibtn" title="Duplicate (⌘D)">⧉</button>
         <button id="btnLayerUp" class="minibtn" title="Bring forward (])">↑</button>
         <button id="btnLayerDown" class="minibtn" title="Send backward ([)">↓</button>
         <button id="btnDelete" class="minibtn danger" title="Delete (⌫)">✕</button>
       </header>
+      <div id="layerActions" class="layeractions">
+        <button id="btnGroup" class="act" title="Group the selection (Ctrl/⌘+G)">Group</button>
+        <button id="btnUngroup" class="act" title="Ungroup (Ctrl/⌘+Shift+G)">Ungroup</button>
+        <button id="btnCut" class="act" title="Cut the top shape out of the one below">Cut</button>
+        <button id="btnMerge" class="act" title="Merge the selection into one object">Merge</button>
+      </div>
       <div id="layerList" class="list"></div>
       <div id="alignBar" class="alignbar" title="Align selection to the page">
         <button data-align="left" title="Align left">⇤</button>
@@ -317,6 +320,6 @@
   <button id="btnReloadNow" class="btn accent">Reload</button>
 </div>
 
-<script type="module" src="/static/js/main.js?v=0.5.2"></script>
+<script type="module" src="/static/js/main.js?v=0.5.5"></script>
 </body>
 </html>

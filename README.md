@@ -180,6 +180,12 @@ a rectangle or an ellipse and punches it out of another one: select both (the to
 or rotates, clicks fall through them, and they reach SVG and PDF as one even-odd path, so nothing is
 rasterised. Ctrl/⌘+Z takes a cut back.
 
+**Merge into one object** — the Merge button (Layers panel, right-click, or the selection panel) bakes
+the selected objects into a single image object in the selection's box: what was a group or a
+hand-picked set becomes one thing to move, scale or export. It paints exactly what you see — rotation,
+3D tilt, deforms, frames, opacity and blends — at 300 dpi, keeps the z-position of the top-most object,
+and is one undo step.
+
 **Right-click menu** — right-clicking an object (on the canvas or in the layers panel) opens a menu for
 it: duplicate, delete, group/ungroup, the four stacking moves, align to page, crop or deform an image,
 edit a text, reset a deform, flatten a 3D tilt, lock. Right-clicking empty canvas offers the ways to

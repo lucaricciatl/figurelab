@@ -124,6 +124,17 @@ function objectMenuItems(ctx) {
     { sep: true },
     { label: 'Align to page', sub: alignMenu },
     { sep: true },
+    {
+      label: n > 1 ? `Merge ${n} objects into one` : 'Merge into one object',
+      title: 'Bake the selection into a single image object',
+      action: async () => {
+        const { mergeSelection } = await import('./merge.js');
+        const merged = await mergeSelection();
+        if (merged) emit('toast', 'Merged into one object');
+        afterEdit();
+      },
+    },
+    { sep: true },
   ];
   const cuttable = layers.filter(isCuttable).length;
   if (cuttable >= 2) {
