@@ -107,8 +107,8 @@ function paintImage(ctx, L) {
         w: Math.max(1, c.w * a.width), h: Math.max(1, c.h * a.height),
       };
     if (warped) {
-      drawMapped(ctx, src, srcRect, layerMesh(L),
-        { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L), shadeAxis: bendAxis(L) });
+      paintMesh(ctx, L, layerRasterBox(L), c2 => drawMapped(c2, src, srcRect, layerMesh(L),
+        { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L), shadeAxis: bendAxis(L) }));
     } else if (vig) {
       ctx.drawImage(vig, 0, 0, L.w, L.h);
     } else {
@@ -464,11 +464,38 @@ function paintLine(ctx, L) {
   if (hasStart) paintHead(ctx, L, first.p0, straight ? chord + Math.PI : segTangent(first, 'start') + Math.PI);
 }
 
+// Anything drawn through the mesh is first rendered into its own canvas and then composited once.
+// Without that, overlapping mesh cells double up as soon as the layer has less than full opacity
+// (the mesh becomes visible) and the shading darkens the transparent parts of an image as well.
+function paintMesh(ctx, L, box, drawFn) {
+  const alpha = Math.max(0, Math.min(1, L.opacity ?? 1));
+  const blend = L.blend && L.blend !== 'normal' ? L.blend : 'source-over';
+  const ppm = Math.max(1.2, scalePxPerMm() * (window.devicePixelRatio || 1));
+  const W = Math.max(1, Math.round(Math.max(0.5, box.w) * ppm));
+  const H = Math.max(1, Math.round(Math.max(0.5, box.h) * ppm));
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const c2 = cv.getContext('2d');
+  c2.scale(ppm, ppm);
+  c2.translate(-box.x, -box.y);
+  drawFn(c2);
+  const pa = ctx.globalAlpha, po = ctx.globalCompositeOperation;
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = blend;
+  ctx.drawImage(cv, box.x, box.y, box.w, box.h);
+  ctx.globalAlpha = pa;
+  ctx.globalCompositeOperation = po;
+}
+
 export function paintLayer(ctx, L) {
   if (!L.visible) return;
   ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, L.opacity ?? 1));
-  ctx.globalCompositeOperation = L.blend && L.blend !== 'normal' ? L.blend : 'source-over';
+  // a mesh-drawn layer applies its own alpha once, after the mesh is composited
+  const meshDrawn = L.type === 'image'
+    ? isDeformed(L)
+    : (L.type !== 'line' && L.type !== 'arrow' && (has3d(L) || hasBend(L)));
+  ctx.globalAlpha = meshDrawn ? 1 : Math.max(0, Math.min(1, L.opacity ?? 1));
+  ctx.globalCompositeOperation = (!meshDrawn && L.blend && L.blend !== 'normal') ? L.blend : 'source-over';
   if (L.type === 'line' || L.type === 'arrow') {
     paintLine(ctx, L);
     ctx.restore();
@@ -479,10 +506,11 @@ export function paintLayer(ctx, L) {
   if (L.rot) ctx.rotate(L.rot * Math.PI / 180);
   ctx.translate(-sz.w / 2, -sz.h / 2);
   if ((has3d(L) || hasBend(L)) && L.type !== 'image') {
-    // a tilted plane is a quad: rasterise the flat layer, then draw it through the projection
+    // a tilted or bent shape is a quad: rasterise the flat layer, then draw it through the projection
     const flat = rasterLayerToCanvas(L, 260);
-    drawMapped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
-      { subdiv: 28, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L), shadeAxis: bendAxis(L) });
+    paintMesh(ctx, L, layerRasterBox(L), c2 => drawMapped(c2, flat,
+      { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
+      { subdiv: 28, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L), shadeAxis: bendAxis(L) }));
     ctx.restore();
     return;
   }

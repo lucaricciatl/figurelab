@@ -594,6 +594,53 @@ export async function run() {
     draw();
   }
 
+  // ---------------------------------------------------------------- Paint of deformed layers
+  {
+    setTool('select');
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const L = layerDefaults('rect', { x: 40, y: 40, w: 60, h: 34, fill: '#ffffff', strokeOn: false, name: 'see-through' });
+    // a tilt, not a bend: no shading, so any variation along the row is the mesh showing through
+    L.rotY = 32;
+    L.opacity = 0.35;
+    state.doc.layers.push(L);
+    state.sel = L.id; state.selIds = [L.id];
+    fitPage(); draw();
+    // a mesh drawn cell by cell composites twice wherever cells overlap: sample across the middle
+    const page = renderToCanvas(140, { transparent: false });
+    const ctx2 = page.getContext('2d');
+    const ppm = 140 / 25.4;
+    const row = Math.round((L.y + L.h / 2) * ppm);
+    const d = ctx2.getImageData(Math.round((L.x + 8) * ppm), row, Math.round(46 * ppm), 1).data;
+    let min = 255, max = 0;
+    for (let i = 0; i < d.length; i += 4) { min = Math.min(min, d[i]); max = Math.max(max, d[i]); }
+    check('Paint 1 a translucent bent layer is evenly transparent (no mesh)',
+      max - min <= 3, { min, max });
+
+    // the shading must not spill onto the transparent parts of a bent image
+    const c = document.createElement('canvas');
+    c.width = 240; c.height = 160;
+    const g2 = c.getContext('2d');
+    g2.fillStyle = '#2f7ef5';
+    g2.beginPath(); g2.arc(120, 80, 70, 0, Math.PI * 2); g2.fill();
+    const A = await import('/static/js/assets.js');
+    const asset = await A.registerAsset('pb' + Date.now(), { dataUrl: c.toDataURL('image/png'), name: 'disc' });
+    state.doc.layers = [];
+    const img = layerDefaults('image', { assetId: asset.id, x: 20, y: 20, w: 60, h: 40, name: 'disc' });
+    img.bend = { kind: 'arc', amount: 0.7 };
+    state.doc.layers.push(img);
+    state.sel = img.id; state.selIds = [img.id];
+    fitPage(); draw();
+    const page2 = renderToCanvas(140, { transparent: false });
+    const p2 = page2.getContext('2d');
+    const cpx = p2.getImageData(Math.round((img.x + 2) * ppm), Math.round((img.y + 2) * ppm), 1, 1).data;
+    check('Paint 2 shading stays on the layer, not on its transparent parts',
+      cpx[0] > 250 && cpx[1] > 250 && cpx[2] > 250, { corner: [cpx[0], cpx[1], cpx[2]] });
+
+    state.doc.layers = [];
+    draw();
+  }
+
   // ---------------------------------------------------------------- Bend
   {
     const B = await import('/static/js/bend.js');
