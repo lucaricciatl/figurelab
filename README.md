@@ -180,11 +180,13 @@ a rectangle or an ellipse and punches it out of another one: select both (the to
 or rotates, clicks fall through them, and they reach SVG and PDF as one even-odd path, so nothing is
 rasterised. Ctrl/⌘+Z takes a cut back.
 
-**Bend** — any image, shape, text, label or icon can be bent, not just rotated: the Bend row (under
-Rotate) offers **Arc** (the ends lift, the middle stays), **Wave** (one full sine across the width) and
-**Arch** (the middle swells), with an **Amount** from −100 % to +100 %. A bend is a real non-affine warp
-of the layer's own box, composed with the manual deform and the 3D tilt, drawn through the same mesh as
-the deform and baked into the layer's raster for SVG and PDF — the raster box grows to contain it.
+**Bend in 3D** — any image, shape, text, label or icon can be bent out of the page, like a sheet of
+paper: the Bend row (under Rotate) offers **Curl** (wraps left↔right, the ends turn away), **Ripple** (a
+sine in depth across the width) and **Lean** (wraps top↔bottom, the edges lean back), with an **Amount**
+from −100 % to +100 %. The surface really leaves the plane: it is projected through the same pinhole
+camera as the 3D tilt, so the curved part foreshortens and the silhouette curves instead of the picture
+being squashed. It composes with the manual deform and the tilt, is drawn through the same mesh, and is
+baked into the layer's raster for SVG and PDF (the raster box samples the surface, so nothing clips).
 Right-click → *Remove bend* flattens it again; one undo step either way.
 
 **Merge into one object** — the Merge button (Layers panel, right-click, or the selection panel) bakes

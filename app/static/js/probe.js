@@ -608,22 +608,25 @@ export async function run() {
     const flatBox = layerRasterBox(L);
     L.bend = { kind: 'arc', amount: 0.5 };
     const arcBox = layerRasterBox(L);
-    check('Bend 1 an arc bends the layer and grows its raster box',
-      arcBox.h > flatBox.h + 4 && Math.abs(arcBox.w - flatBox.w) < 1,
-      { flat: +flatBox.h.toFixed(1), arc: +arcBox.h.toFixed(1) });
+    check('Bend 1 a curl foreshortens the layer — it leaves the page plane',
+      arcBox.w < flatBox.w - 2,
+      { flatW: +flatBox.w.toFixed(2), arcW: +arcBox.w.toFixed(2) });
 
     const p1 = B.bendPoint(L, 0.5, 0.5), p0 = B.bendPoint(L, 0, 0.5);
-    check('Bend 2 the middle of an arc is displaced, the ends are not',
-      Math.abs(p1.y - (L.h / 2)) > 4 && Math.abs(p0.y - (L.h / 2)) < 0.01,
-      { mid: +p1.y.toFixed(2), end: +p0.y.toFixed(2) });
+    const zEnd = p0.z;
+    check('Bend 2 the middle of a curl stays put while the ends turn away in depth',
+      Math.abs(p1.x - L.w / 2) < 0.01 && Math.abs(p1.y - L.h / 2) < 0.01
+      && Math.abs(p0.x - 0) > 1.5 && Math.abs(zEnd) > 2,
+      { mid: [+p1.x.toFixed(2), +p1.y.toFixed(2)], endX: +p0.x.toFixed(2), endZ: +zEnd.toFixed(2) });
 
-    L.bend = { kind: 'wave', amount: 0.4 };
+    L.bend = { kind: 'wave', amount: 0.5 };
     const waveBox = layerRasterBox(L);
-    L.bend = { kind: 'arch', amount: 0.4 };
+    const wz = B.bendPoint(L, 0.25, 0.5).z;
+    L.bend = { kind: 'arch', amount: 0.5 };
     const archBox = layerRasterBox(L);
-    check('Bend 3 wave and arch are different shapes',
-      Math.abs(waveBox.h - archBox.h) > 1 && waveBox.h > flatBox.h,
-      { wave: +waveBox.h.toFixed(1), arch: +archBox.h.toFixed(1) });
+    check('Bend 3 ripple moves in depth, lean foreshortens the height',
+      Math.abs(waveBox.w - flatBox.w) < 0.5 && archBox.h < flatBox.h - 1 && Math.abs(wz) > 1,
+      { waveW: +waveBox.w.toFixed(2), archH: +archBox.h.toFixed(2), rippleZ: +wz.toFixed(2) });
 
     // a bent layer reaches SVG as a baked raster, never as a plain <rect>
     L.bend = { kind: 'arc', amount: 0.5 };

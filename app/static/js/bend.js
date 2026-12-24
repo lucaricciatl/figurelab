@@ -1,12 +1,13 @@
-// Bending an object.
-// A bend is a non-affine warp of the layer's own box, described by a kind and an amount, so it can be
-// drawn by the same mesh painter the manual deform uses and baked the same way for SVG and PDF.
-// The mapping works in the layer's local millimetres: (u,v) in [0,1]² -> a point in the box.
+// Bending an object in 3D.
+// The layer is a sheet of paper: a bend wraps it around a cylinder (or ripples it), so the surface
+// leaves the page plane and is then seen through the same pinhole camera the 3D tilt uses. The ends
+// foreshorten, the silhouette curves and the middle stays put — a bend in space, not a squash of the
+// picture. The mapping works in the layer's local millimetres: (u,v) in [0,1]² -> a point in the box.
 
 export const BEND_KINDS = [
-  { id: 'arc', label: 'Arc' },
-  { id: 'wave', label: 'Wave' },
-  { id: 'arch', label: 'Arch' },
+  { id: 'arc', label: 'Curl' },     // wraps left↔right: the ends turn away from the viewer
+  { id: 'wave', label: 'Ripple' },  // a sine in depth across the width
+  { id: 'arch', label: 'Lean' },    // wraps top↔bottom: the edges lean back
 ];
 
 export function bendCfg(L) {
@@ -20,33 +21,47 @@ export function hasBend(L) {
   return !!(L && L.bend && Math.abs(Number(L.bend.amount) || 0) > 0.002);
 }
 
-// Where the point (u,v) of the flat layer ends up, in local millimetres.
+// Camera distance — the same rule the 3D tilt uses, so a bent layer sits in one consistent space.
+export function bendCamera(L) {
+  return 2.6 * Math.max(1e-3, Math.max(Number(L.w) || 1, Number(L.h) || 1));
+}
+
+// Where the point (u,v) of the flat sheet lands, in local millimetres.
+// A positive amount curls the surface away from the viewer, a negative one towards them.
 export function bendPoint(L, u, v) {
   const w = Math.max(1e-3, Number(L.w) || 1);
   const h = Math.max(1e-3, Number(L.h) || 1);
-  const x = u * w;
-  const y = v * h;
-  if (!hasBend(L)) return { x, y };
-  const b = L.bend;
-  const a = Number(b.amount) || 0;          // -1 … 1
-  // u centred: -1 at the left edge, +1 at the right
-  const t = u * 2 - 1;
-  if (b.kind === 'wave') {
-    // one full sine across the width, displaced along the layer's own height
-    return { x, y: y + a * h * 0.5 * Math.sin(u * Math.PI * 2) };
+  let x = (u - 0.5) * w;
+  let y = (v - 0.5) * h;
+  let z = 0;                                  // out of the page, + towards the viewer
+  if (!hasBend(L)) return { x: x + w / 2, y: y + h / 2, z: 0 };
+  const a = Number(L.bend.amount) || 0;       // -1 … 1
+  const D = bendCamera(L);
+
+  if (L.bend.kind === 'wave') {
+    z = -a * Math.max(w, h) * 0.35 * Math.sin(u * Math.PI * 2);
+  } else if (L.bend.kind === 'arch') {
+    const sweep = a * Math.PI * 0.85;
+    const sgn = Math.sign(sweep) || 1;
+    const R = h / Math.max(1e-6, Math.abs(sweep));
+    const th = (v - 0.5) * Math.abs(sweep);
+    y = R * Math.sin(th);
+    z = -R * (1 - Math.cos(th)) * sgn;
+  } else {
+    const sweep = a * Math.PI * 0.85;
+    const sgn = Math.sign(sweep) || 1;
+    const R = w / Math.max(1e-6, Math.abs(sweep));
+    const th = (u - 0.5) * Math.abs(sweep);
+    x = R * Math.sin(th);
+    z = -R * (1 - Math.cos(th)) * sgn;
   }
-  if (b.kind === 'arch') {
-    // the middle swells outwards, pushing both edges in a little
-    const bulge = a * 0.35 * (1 - t * t);
-    const cx = w / 2, cy = h / 2;
-    return { x: cx + (x - cx) * (1 + bulge), y: cy + (y - cy) * (1 + bulge) };
-  }
-  // arc: the ends lift (or drop) while the middle stays put, so long figures curve like a banana
-  return { x, y: y + a * w * 0.25 * (1 - t * t) };
+
+  const f = D / Math.max(1e-6, D - z);        // pinhole projection: nearer is bigger
+  return { x: x * f + w / 2, y: y * f + h / 2, z };
 }
 
-// Local bounding box of the bent layer, so the raster and the exports are not clipped.
-export function bendBounds(L, steps = 16) {
+// Local bounding box of the bent layer, so the raster and the exports are never clipped.
+export function bendBounds(L, steps = 18) {
   const w = Math.max(1e-3, Number(L.w) || 1);
   const h = Math.max(1e-3, Number(L.h) || 1);
   if (!hasBend(L)) return { x: 0, y: 0, w, h };
