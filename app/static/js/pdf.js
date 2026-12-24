@@ -8,6 +8,7 @@ import { headGeometry, rasterLayerToCanvas, renderDeformedRaster, segTangent, la
 import { shiftCmds } from './frame.js';
 import { isWarped, isDeformed, has3d } from './warp.js';
 import { shapeCmds } from './cut.js';
+import { hasBend } from './bend.js';
 import { standardPdfFamily } from './fonts.js';
 
 const K = 72 / 25.4;                 // mm -> pt
@@ -364,7 +365,7 @@ export async function buildPDF(opts = {}) {
     if (!L.visible) continue;
     const alpha = L.opacity ?? 1;
     const blend = L.blend && L.blend !== 'normal' ? L.blend : null;
-    if (has3d(L) && L.type !== 'image') {
+    if ((has3d(L) || hasBend(L)) && L.type !== 'image') {
       const { canvas, box } = renderDeformedRaster(L, dpi);
       const r = rasterRecord(canvas);
       images.push({ name: `Im${images.length + 1}`, ...r });

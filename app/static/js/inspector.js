@@ -11,6 +11,7 @@ import {
 import { openFontPicker, weightsFor, splitFamily, fontStack, fonts as fontLib } from './fonts.js';
 import { draw, syncTextMetrics } from './render.js';
 import { enterCrop, applyCrop, cancelCrop, setTool, enterWarp, applyWarp, cancelWarp, applyLinePreset, alignSelection } from './interact.js';
+import { BEND_KINDS, bendCfg, hasBend, canBend } from './bend.js';
 import { thumbUrl, getAsset, placementSize, retintSvgAsset } from './assets.js';
 import { FRAME_SHAPES, frameRadius, frameMaxRadius, frameSeedRadius } from './frame.js';
 import { isWarped } from './warp.js';
@@ -822,6 +823,25 @@ export function renderInspector() {
         rotRow.append(h('label', '', 'Rotate'), rotIn, h('span', 'unit', '°'), rotReset);
         b.append(rotRow);
       }
+      if (canBend(L)) {
+        const bend = bendCfg(L);
+        const chips = h('div', 'chips');
+        for (const k of [{ id: null, label: 'None' }, ...BEND_KINDS]) {
+          const c = h('button', 'chip' + (bend.kind === k.id && (k.id || !hasBend(L)) ? ' on' : ''), k.label);
+          c.addEventListener('click', () => {
+            pushUndo();
+            if (!k.id) { bend.amount = 0; }
+            else { bend.kind = k.id; if (Math.abs(bend.amount) < 0.02) bend.amount = 0.4; }
+            changed(); emit('selection'); draw();
+          });
+          chips.append(c);
+        }
+        b.append(row('Bend', chips));
+        b.append(unitRow('Amount', numInput({ value: Math.round(bend.amount * 100), step: 5, min: -100, max: 100,
+          onInput: v => { bend.amount = v / 100; changed(); draw(); } }), '%'));
+        if (hasBend(L)) b.append(h('div', 'insp-empty', 'Bent layers are drawn and exported through the same projected raster.'));
+      }
+
       if (canTilt(L)) {
         // out-of-plane rotation: the layer is a plane turned about its own axes
         const tiltIn = (axis, key) => numInput({

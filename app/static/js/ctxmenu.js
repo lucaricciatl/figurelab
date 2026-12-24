@@ -4,6 +4,7 @@ import { state, selLayers, selectionIds, selectMany, withGroups, topLayerAt, lay
   groupSelection, ungroupSelection, select, cutSelection, isCuttable } from './model.js';
 import { openMenu } from './menu.js';
 import { resetWarp, has3d } from './warp.js';
+import { hasBend, resetBend, canBend } from './bend.js';
 import { screenToDoc, screenToMm, syncTextMetrics, draw } from './render.js';
 import { enterCrop, enterWarp, alignSelection } from './interact.js';
 import { renderLayers, renderInspector, refreshLive } from './inspector.js';
@@ -172,6 +173,12 @@ function objectMenuItems(ctx) {
     items.push({
       label: 'Reset deform',
       action: () => { pushUndo(); for (const L of layers) resetWarp(L); changed(); emit('selection'); draw(); },
+    });
+  }
+  if (layers.some(l => hasBend(l))) {
+    items.push({
+      label: 'Remove bend',
+      action: () => { pushUndo(); for (const L of layers) resetBend(L); changed(); emit('selection'); draw(); },
     });
   }
   if (tilted) {

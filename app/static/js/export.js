@@ -6,6 +6,7 @@ import { getAsset } from './assets.js';
 import { shiftCmds, pathD } from './frame.js';
 import { isWarped, isDeformed, has3d } from './warp.js';
 import { shapeCmds } from './cut.js';
+import { hasBend } from './bend.js';
 import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
 import { richToSVG } from './richtext.js';
 import { buildPDF } from './pdf.js';
@@ -161,7 +162,7 @@ function svgHead(L, p, ang) {
 function layerToSVG(L, dpi) {
   if (!L.visible) return '';
   // a tilted shape/text/icon is no longer a rect or a text run: bake it to a raster in its box
-  if (has3d(L) && L.type !== 'image') {
+  if ((has3d(L) || hasBend(L)) && L.type !== 'image') {
     const { canvas, box } = renderDeformedRaster(L, dpi);
     const c = layerCenter(L);
     const href = canvas.toDataURL('image/png');

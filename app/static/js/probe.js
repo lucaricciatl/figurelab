@@ -7,8 +7,8 @@ import {
   selectionIds, selectMany, withGroups, groupSelection, ungroupSelection, removeSelection, cutSelection,
   selectionBounds, selectionGroupId, groupRecord,
 } from './model.js';
-import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry, rotateHandleDoc, tiltHandleDoc, selectionBox, handleDocPositions, headSize, headTrim, trimSegments, drawGrid } from './render.js';
-import { renderLayers } from './inspector.js';
+import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry, rotateHandleDoc, tiltHandleDoc, selectionBox, handleDocPositions, layerRasterBox, headSize, headTrim, trimSegments, drawGrid } from './render.js';
+import { renderLayers, renderInspector } from './inspector.js';
 import { moveSelectionZ } from './ctxmenu.js';
 import { fitPage, enterCrop, applyCrop, setTool, setLineTool } from './interact.js';
 import { layerQuad, has3d, isDeformed } from './warp.js';
@@ -591,6 +591,67 @@ export async function run() {
 
     state.doc.layers = [];
     state.doc.groups = [];
+    draw();
+  }
+
+  // ---------------------------------------------------------------- Bend
+  {
+    const B = await import('/static/js/bend.js');
+    setTool('select');
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const L = layerDefaults('rect', { x: 30, y: 30, w: 44, h: 30, fill: '#cfd9ff', strokeOn: true, name: 'bendy' });
+    state.doc.layers.push(L);
+    state.sel = L.id; state.selIds = [L.id];
+    fitPage(); renderInspector(); draw();
+
+    const flatBox = layerRasterBox(L);
+    L.bend = { kind: 'arc', amount: 0.5 };
+    const arcBox = layerRasterBox(L);
+    check('Bend 1 an arc bends the layer and grows its raster box',
+      arcBox.h > flatBox.h + 4 && Math.abs(arcBox.w - flatBox.w) < 1,
+      { flat: +flatBox.h.toFixed(1), arc: +arcBox.h.toFixed(1) });
+
+    const p1 = B.bendPoint(L, 0.5, 0.5), p0 = B.bendPoint(L, 0, 0.5);
+    check('Bend 2 the middle of an arc is displaced, the ends are not',
+      Math.abs(p1.y - (L.h / 2)) > 4 && Math.abs(p0.y - (L.h / 2)) < 0.01,
+      { mid: +p1.y.toFixed(2), end: +p0.y.toFixed(2) });
+
+    L.bend = { kind: 'wave', amount: 0.4 };
+    const waveBox = layerRasterBox(L);
+    L.bend = { kind: 'arch', amount: 0.4 };
+    const archBox = layerRasterBox(L);
+    check('Bend 3 wave and arch are different shapes',
+      Math.abs(waveBox.h - archBox.h) > 1 && waveBox.h > flatBox.h,
+      { wave: +waveBox.h.toFixed(1), arch: +archBox.h.toFixed(1) });
+
+    // a bent layer reaches SVG as a baked raster, never as a plain <rect>
+    L.bend = { kind: 'arc', amount: 0.5 };
+    const svg = buildSVG(200, false);
+    check('Bend 4 a bent shape exports as a baked raster',
+      /<image /.test(svg) && !/<rect x="30"/.test(svg),
+      { image: /<image /.test(svg) });
+
+    // the inspector drives it
+    renderInspector();
+    const rows = [...document.querySelectorAll('#inspectorBody .row')];
+    const amountRow = rows.find(r => r.querySelector('label') && r.querySelector('label').textContent === 'Amount');
+    let amountWorks = false;
+    if (amountRow) {
+      const inp = amountRow.querySelector('input');
+      inp.value = '-80';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      amountWorks = Math.abs(L.bend.amount + 0.8) < 1e-6;
+    }
+    check('Bend 5 the inspector sets the bend amount', amountWorks, { amount: L.bend.amount });
+
+    undo();
+    const after = state.doc.layers.find(x => x.id === L.id) || state.doc.layers[0];
+    check('Bend 6 undo takes the bend back',
+      !after || !after.bend || Math.abs(after.bend.amount) < 0.002,
+      { amount: after && after.bend ? after.bend.amount : null });
+
+    state.doc.layers = [];
     draw();
   }
 

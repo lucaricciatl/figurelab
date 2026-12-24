@@ -3,6 +3,8 @@
 // layer can be resized or rotated after it was deformed and the warp follows.
 // One geometry, used by the canvas renderer and by the warp editor.
 
+import { hasBend } from './bend.js';
+
 export const UNIT_QUAD = [
   { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 },
 ];
@@ -80,10 +82,18 @@ function triPath(ctx, t, overlap) {
 /** Draw `src` (an image or canvas) through the quad, in the layer's local mm coordinates.
  *  `srcRect` selects the source sub-rectangle in source pixels; `quad` is 4 points in mm. */
 export function drawWarped(ctx, src, srcRect, quad, opts = {}) {
-  const N = Math.max(1, opts.subdiv || 12);
   const m = squareToQuad(quad);
-  // source grid (pixels) and destination grid (mm), both N+1 square
-  const at = (u, v) => mapPoint(m, u, v);
+  return drawMesh(ctx, src, srcRect, (u, v) => mapPoint(m, u, v), opts);
+}
+
+// Same mesh painter with an arbitrary destination mapping: (u,v) in [0,1]² -> local mm.
+// Bends and any other non-affine warp go through here.
+export function drawMapped(ctx, src, srcRect, at, opts = {}) {
+  return drawMesh(ctx, src, srcRect, at, opts);
+}
+
+function drawMesh(ctx, src, srcRect, at, opts = {}) {
+  const N = Math.max(1, opts.subdiv || 12);
   const sAt = (u, v) => ({ x: srcRect.x + u * srcRect.w, y: srcRect.y + v * srcRect.h });
   // each cell is nudged outwards a little: without the overlap the antialiased clip edges of
   // neighbouring triangles leave a visible grid of hairline seams
@@ -153,7 +163,7 @@ export function layerQuad(L) {
 }
 
 export function isDeformed(L) {
-  return has3d(L) || isWarped(L);
+  return has3d(L) || isWarped(L) || hasBend(L);
 }
 
 export function resetTilt(L) {

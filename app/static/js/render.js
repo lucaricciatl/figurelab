@@ -9,7 +9,8 @@ import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
 import { frameShape, frameCmds, frameRadius, tracePath } from './frame.js';
 import { shapeCmds } from './cut.js';
-import { isWarped, has3d, isDeformed, layerQuad, warpQuad, quadToLocal, drawWarped } from './warp.js';
+import { hasBend, bendPoint, bendBounds, canBend } from './bend.js';
+import { isWarped, has3d, isDeformed, layerQuad, warpQuad, quadToLocal, drawWarped, drawMapped, squareToQuad, mapPoint } from './warp.js';
 
 // Frame outline of an image/icon layer, or null when it is a plain rectangle.
 export function layerFrameCmds(L) {
@@ -106,8 +107,8 @@ function paintImage(ctx, L) {
         w: Math.max(1, c.w * a.width), h: Math.max(1, c.h * a.height),
       };
     if (warped) {
-      drawWarped(ctx, src, srcRect, quadToLocal(layerQuad(L), L.w, L.h),
-        { subdiv: 16, overlap: 1.6 / Math.max(0.2, scalePxPerMm()) });
+      drawMapped(ctx, src, srcRect, layerMesh(L),
+        { subdiv: 24, overlap: 2.6 / Math.max(0.2, scalePxPerMm()) });
     } else if (vig) {
       ctx.drawImage(vig, 0, 0, L.w, L.h);
     } else {
@@ -131,6 +132,20 @@ function paintImage(ctx, L) {
       strokeFrame(ctx, L, cmds);
     }
   }
+}
+
+// The mapping every deformed layer is drawn through: bend (local mm) composed with the
+// quad/tilt (normalised). Returns (u,v) -> local mm.
+export function layerMesh(L) {
+  const m = squareToQuad(layerQuad(L));
+  const w = Math.max(1e-3, L.w), h = Math.max(1e-3, L.h);
+  // the quad is normalised, the mesh painter wants local millimetres
+  const toLocal = p => ({ x: p.x * w, y: p.y * h });
+  if (!hasBend(L)) return (u, v) => toLocal(mapPoint(m, u, v));
+  return (u, v) => {
+    const b = bendPoint(L, u, v);
+    return toLocal(mapPoint(m, b.x / w, b.y / h));
+  };
 }
 
 function paintShape(ctx, L) {
@@ -444,12 +459,11 @@ export function paintLayer(ctx, L) {
   ctx.translate(c.x, c.y);
   if (L.rot) ctx.rotate(L.rot * Math.PI / 180);
   ctx.translate(-sz.w / 2, -sz.h / 2);
-  if (has3d(L) && L.type !== 'image') {
+  if ((has3d(L) || hasBend(L)) && L.type !== 'image') {
     // a tilted plane is a quad: rasterise the flat layer, then draw it through the projection
     const flat = rasterLayerToCanvas(L, 260);
-    drawWarped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height },
-      quadToLocal(layerQuad(L), L.w, L.h),
-      { subdiv: 18, overlap: 1.6 / Math.max(0.2, scalePxPerMm()) });
+    drawMapped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
+      { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()) });
     ctx.restore();
     return;
   }
@@ -1094,6 +1108,7 @@ export function rasterLayerToCanvas(L, dpi = 300, box = null) {
   else if (L.type === 'line' || L.type === 'arrow') ctx.translate(-layerBBox(L).x, -layerBBox(L).y);
   paintLayer(ctx, { ...L, x: L.type === 'line' || L.type === 'arrow' ? L.x : 0,
     y: L.type === 'line' || L.type === 'arrow' ? L.y : 0, rot: 0, rotX: 0, rotY: 0, quad: undefined,
+    bend: undefined,   // the flat copy must not bend again: that recursed forever and the layer vanished
     opacity: 1, blend: 'normal' });
   ctx.restore();
   return c;
@@ -1102,12 +1117,22 @@ export function rasterLayerToCanvas(L, dpi = 300, box = null) {
 // Local-mm box that actually holds the painted layer. A four-corner warp can push the image
 // outside its own w x h box, and a raster cropped to that box would cut the overhang off.
 export function layerRasterBox(L) {
-  if (!isDeformed(L)) return { x: 0, y: 0, w: L.w, h: L.h };
-  const q = quadToLocal(layerQuad(L), L.w, L.h);
-  const xs = q.map(p => p.x), ys = q.map(p => p.y);
+  if (!isDeformed(L) && !hasBend(L)) return { x: 0, y: 0, w: L.w, h: L.h };
+  // sample the mesh so a bend (or a quad) is never clipped
+  const at = layerMesh(L);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const N = hasBend(L) ? 16 : 1;
+  for (let i = 0; i <= N; i++) {
+    for (let j = 0; j <= N; j++) {
+      if (N === 1 && !(i === 0 || i === 1) ) continue;
+      const p = at(i / N, j / N);
+      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+    }
+  }
   const pad = Math.max(0.2, (L.border && L.border.on ? (L.border.w || 0.3) : 0) * 0.75);
-  const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad;
-  return { x: x0, y: y0, w: Math.max(...xs) + pad - x0, h: Math.max(...ys) + pad - y0 };
+  x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  return { x: x0, y: y0, w: Math.max(1e-3, x1 - x0), h: Math.max(1e-3, y1 - y0) };
 }
 
 // Bake a deformed layer (3D tilt and/or manual warp, any layer type) into one raster that sits in
@@ -1123,8 +1148,8 @@ export function renderDeformedRaster(L, dpi = 150) {
   ctx.scale(ppm, ppm);
   ctx.translate(-box.x, -box.y);
   const flat = rasterLayerToCanvas(L, dpi);      // the layer itself, undeformed
-  drawWarped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height },
-    quadToLocal(layerQuad(L), L.w, L.h), { subdiv: 16, overlap: 1.6 / ppm });
+  drawMapped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
+    { subdiv: 26, overlap: 2.6 / ppm });
   ctx.restore();
   return { canvas: c, box };
 }
