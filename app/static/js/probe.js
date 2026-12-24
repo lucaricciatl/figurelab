@@ -635,6 +635,36 @@ export async function run() {
     draw();
   }
 
+  // ---------------------------------------------------------------- apply to a whole selection
+  {
+    const { renderInspector } = await import('./inspector.js');
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const mk = (x, type, name) => layerDefaults(type, { x, y: 30, w: 40, h: 24, fill: '#ffffff', strokeOn: true, name });
+    const a = mk(20, 'rect', 'A'), b2 = mk(70, 'rect', 'B'), c2 = mk(120, 'ellipse', 'C');
+    state.doc.layers.push(a, b2, c2);
+    selectMany([a.id, b2.id, c2.id], a.id);
+    renderInspector();
+    const chip = label => [...document.querySelectorAll('#inspectorBody button.chip')].find(x => x.textContent.trim() === label);
+    const field = label => [...document.querySelectorAll('#inspectorBody .row')]
+      .find(r => (r.querySelector('label')?.textContent || '') === label)?.querySelector('input');
+    const found = !!chip('Ripple') && !!field('Amount') && !!field('Opacity');
+    if (chip('Ripple')) chip('Ripple').click();
+    const amt = field('Amount');
+    if (amt) { amt.value = '45'; amt.dispatchEvent(new Event('input', { bubbles: true })); }
+    const op = field('Opacity');
+    if (op) { op.value = '40'; op.dispatchEvent(new Event('input', { bubbles: true })); }
+    const allBent = state.doc.layers.every(l => l.bend && l.bend.kind === 'wave' && Math.abs(l.bend.amount - 0.45) < 1e-6);
+    const allFaded = state.doc.layers.every(l => Math.abs((l.opacity ?? 1) - 0.4) < 1e-6);
+    check('Multi 1 the Apply-to-all panel changes every selected object',
+      found && allBent && allFaded,
+      { found, allBent, allFaded, layers: state.doc.layers.map(l => [l.name, l.bend && l.bend.kind, l.bend && +l.bend.amount.toFixed(2), +((l.opacity ?? 1).toFixed(2))]) });
+    state.doc.layers = [];
+    state.sel = null; state.selIds = [];
+    renderInspector();
+    draw();
+  }
+
   // ---------------------------------------------------------------- Paint of deformed layers
   {
     setTool('select');

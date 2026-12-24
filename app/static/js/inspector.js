@@ -286,6 +286,75 @@ export function renderInspector() {
           } }), '°'));
       }
 
+      // ---- the same change on every selected object
+      const prim = many[0];
+      const forEachSel = fn => { for (const l of many) fn(l); changed(); draw(); };
+      b.append(group('Apply to all', b2 => {
+        b2.append(row('Opacity', slider({ value: Math.round((prim.opacity ?? 1) * 100), min: 0, max: 100,
+          onInput: x => forEachSel(l => { l.opacity = x / 100; }) })));
+        if (many.some(l => l.fill !== undefined)) {
+          b2.append(row('Fill', checkbox('', many.every(l => l.fillOn !== false), val => {
+            pushUndo(); forEachSel(l => { if (l.fill !== undefined) l.fillOn = val; }); emit('selection');
+          }), colorInput(prim.fill || '#ffffff', c => forEachSel(l => { if (l.fill !== undefined) { l.fill = c; l.fillOn = true; } }))));
+        }
+        if (many.some(l => l.stroke !== undefined)) {
+          b2.append(row('Stroke', checkbox('', many.every(l => !!l.strokeOn), val => {
+            pushUndo(); forEachSel(l => { if (l.stroke !== undefined) l.strokeOn = val; }); emit('selection');
+          }), colorInput(prim.stroke || '#111318', c => forEachSel(l => { if (l.stroke !== undefined) { l.stroke = c; l.strokeOn = true; } }))));
+          b2.append(unitRow('Width', numInput({ value: (prim.strokeW || 0) * MM_TO_PT, step: 0.25, min: 0, max: 40,
+            onInput: v => forEachSel(l => { if (l.stroke !== undefined) l.strokeW = v * PT_TO_MM; }) }), 'pt'));
+        }
+        const bendable = many.filter(l => canBend(l));
+        if (bendable.length) {
+          const pb = prim.bend && prim.bend.kind ? prim.bend : { kind: 'arc', amount: 0 };
+          const chips2 = h('div', 'chips');
+          for (const k of [{ id: null, label: 'None' }, ...BEND_KINDS]) {
+            const c = h('button', 'chip' + (pb.kind === k.id && (k.id || !bendable.some(l => hasBend(l))) ? ' on' : ''), k.label);
+            c.addEventListener('click', () => {
+              pushUndo();
+              for (const l of bendable) {
+                const bd = bendCfg(l);
+                if (!k.id) { bd.amount = 0; }
+                else { bd.kind = k.id; if (Math.abs(bd.amount) < 0.02) bd.amount = 0.4; }
+              }
+              changed(); emit('selection'); renderInspector(); draw();
+            });
+            chips2.append(c);
+          }
+          b2.append(row('Bend', chips2));
+          b2.append(unitRow('Amount', numInput({ value: Math.round((pb.amount || 0) * 100), step: 5, min: -100, max: 100,
+            onInput: v => { for (const l of bendable) { if (canBend(l)) bendCfg(l).amount = v / 100; } changed(); draw(); } }), '%'));
+          const vertical = pb.kind === 'arch';
+          const anchors2 = h('div', 'chips');
+          for (const [id, label] of vertical
+            ? [['start', 'Top'], ['centre', 'Middle'], ['end', 'Bottom']]
+            : [['start', 'Left'], ['centre', 'Centre'], ['end', 'Right']]) {
+            const c = h('button', 'chip' + (bendAnchor(prim) === id ? ' on' : ''), label);
+            c.title = `Keep the ${label.toLowerCase()} edge fixed on every bent object`;
+            c.addEventListener('click', () => {
+              pushUndo();
+              for (const l of bendable) bendCfg(l).anchor = id;
+              changed(); emit('selection'); renderInspector(); draw();
+            });
+            anchors2.append(c);
+          }
+          b2.append(row('Anchor', anchors2));
+        }
+        const tiltable = many.filter(l => canTilt(l));
+        if (tiltable.length) {
+          b2.append(unitRow('Tilt X', numInput({ value: Number(prim.rotX) || 0, step: 1, min: -89, max: 89,
+            onInput: v => forEachSel(l => { if (canTilt(l)) l.rotX = v; }) }), '°'));
+          b2.append(unitRow('Tilt Y', numInput({ value: Number(prim.rotY) || 0, step: 1, min: -89, max: 89,
+            onInput: v => forEachSel(l => { if (canTilt(l)) l.rotY = v; }) }), '°'));
+        }
+        const dashable = many.filter(l => l.stroke !== undefined);
+        if (dashable.length) {
+          const curDash = prim.dashStyle || ((prim.dash || 0) > 0 ? 'dashed' : 'solid');
+          b2.append(row('Pattern', seg(DASH_STYLES.map(d => ({ value: d.id, label: d.label })), curDash,
+            val => { pushUndo(); forEachSel(l => { if (l.stroke !== undefined) l.dashStyle = val; }); emit('selection'); })));
+        }
+      }));
+
       const cuttable = many.filter(l => l.type === 'rect' || l.type === 'ellipse').length;
       if (cuttable >= 2) {
         b.append(btn('Cut out the front shape', async () => {
