@@ -558,8 +558,15 @@ export async function run() {
     pointer('pointerup', S2D(40, 40));
     check('M1 clicking a member selects the whole group', selectionIds().length === 2, { n: selectionIds().length });
 
+    // the Layers-header button must be live right after a canvas selection (it was not, and
+    // pressing Group silently did nothing — the real cause of "groups still do not work")
+    draw();
+    check('M2 the Group button is live as soon as two objects are picked',
+      !!document.querySelector('#btnGroup') && !document.querySelector('#btnGroup').disabled,
+      { disabled: document.querySelector('#btnGroup') ? document.querySelector('#btnGroup').disabled : null });
+
     // the parts remain separate objects in the document
-    check('M2 the members are still separate layers with their own geometry',
+    check('M2b the members are still separate layers with their own geometry',
       state.doc.layers.length === 2 && state.doc.layers.every(l => l.w === 30 && l.h === 20),
       { layers: state.doc.layers.map(l => [l.name, l.w, l.h]) });
 

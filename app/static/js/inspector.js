@@ -1033,13 +1033,7 @@ export function renderLayers() {
     if (open) for (const m of [...members].reverse()) list.append(rowFor(m, true));
   };
 
-  const selCount = selectionIds().length;
-  const hasGroup = selLayers().some(l => l.gid);
-  const cuttable = selLayers().filter(l => l.type === 'rect' || l.type === 'ellipse').length;
-  const gB = $('#btnGroup'), uB = $('#btnUngroup'), cB = $('#btnCut');
-  if (gB) gB.disabled = selCount < 2;
-  if (uB) uB.disabled = !hasGroup;
-  if (cB) cB.disabled = cuttable < 2;
+  syncLayerButtons();
 
   const seen = new Set();
   for (const L of [...state.doc.layers].reverse()) {
@@ -1055,6 +1049,16 @@ export function renderLayers() {
   }
   const selEl = list.querySelector('.layer.sel');
   if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
+}
+
+// The Layers-header buttons follow the selection, so they stay correct even when the list itself
+// is not rebuilt (a shift-click on the canvas only refreshes the inspector).
+export function syncLayerButtons() {
+  const layers = selLayers();
+  const gB = $('#btnGroup'), uB = $('#btnUngroup'), cB = $('#btnCut');
+  if (gB) gB.disabled = layers.length < 2;
+  if (uB) uB.disabled = !layers.some(l => l.gid);
+  if (cB) cB.disabled = layers.filter(l => l.type === 'rect' || l.type === 'ellipse').length < 2;
 }
 
 // toolbar buttons for layers panel

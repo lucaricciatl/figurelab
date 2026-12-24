@@ -13,7 +13,7 @@ import {
   enterWarp, applyWarp, cancelWarp, setLineTool,
   nudge, alignSelection, placeImageAsset, setSpace, updateCursor,
 } from './interact.js';
-import { renderInspector, renderLayers, wireLayerPanel, refreshLive } from './inspector.js';
+import { renderInspector, renderLayers, wireLayerPanel, refreshLive, syncLayerButtons } from './inspector.js';
 import { buildSVG, exportFigure, exportDimensions } from './export.js';
 import { openSymbols, openIcons, wireSymbols, importSvgFromFile } from './symbols.js';
 import { wireContextMenu, selectAllLayers, duplicateSelection, deleteSelection } from './ctxmenu.js';
@@ -22,7 +22,7 @@ import { showModal, hideModal, modalOpen, askTitle, askConfirm } from './modal.j
 import { gallery, wireGallery, showGallery, refresh as refreshGallery, setGalleryNav } from './gallery.js';
 import * as io from './io.js';
 
-const BUILD = '0.5.1';
+const BUILD = '0.5.2';
 const $ = s => document.querySelector(s);
 
 const ui = {
@@ -379,6 +379,7 @@ function markTool(t) {
 function wireEvents() {
   on('selection', () => {
     renderInspector();
+    syncLayerButtons();
     if (state.sel) markTool(state.cropEdit ? 'crop' : state.tool);
     const sel = state.doc.layers.find(l => l.id === state.sel);
     const fab = $('#fabSel');
