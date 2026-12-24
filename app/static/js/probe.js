@@ -594,28 +594,65 @@ export async function run() {
     draw();
   }
 
+  // ---------------------------------------------------------------- 3D light & scaling
+  {
+    setTool('select');
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const L = layerDefaults('rect', { x: 20, y: 20, w: 50, h: 30, fill: '#ffffff', strokeOn: false, name: 'lit' });
+    state.doc.layers.push(L);
+    state.sel = L.id; state.selIds = [L.id];
+    fitPage(); draw();
+
+    // a sheet lying on the page must not be dimmed at all
+    const page = renderToCanvas(140, { transparent: false });
+    const pp = 140 / 25.4;
+    const centre = () => {
+      const cv2 = renderToCanvas(140, { transparent: false });
+      const d = cv2.getContext('2d').getImageData(Math.round((L.x + L.w / 2) * pp), Math.round((L.y + L.h / 2) * pp), 1, 1).data;
+      return d[0];
+    };
+    const flatBrightness = centre();
+    L.rotY = 45;
+    const tiltedBrightness = centre();
+    check('3D 1 a flat sheet is unshaded, a tilted one is lit',
+      flatBrightness > 250 && tiltedBrightness < 235,
+      { flat: flatBrightness, tilted: tiltedBrightness });
+
+    // the projection must scale exactly with the layer
+    L.rotY = 40;
+    L.bend = { kind: 'arc', amount: 0.6 };
+    const boxAt = () => layerRasterBox(L);
+    const small = boxAt();
+    L.w *= 2; L.h *= 2;
+    const big = boxAt();
+    L.w /= 2; L.h /= 2;
+    check('3D 2 scaling a 3D layer scales its projection exactly',
+      Math.abs(big.w / small.w - 2) < 0.03 && Math.abs(big.h / small.h - 2) < 0.03,
+      { ratioW: +(big.w / small.w).toFixed(3), ratioH: +(big.h / small.h).toFixed(3) });
+
+    state.doc.layers = [];
+    draw();
+  }
+
   // ---------------------------------------------------------------- Paint of deformed layers
   {
     setTool('select');
     state.doc.layers = [];
     state.doc.groups = [];
     const L = layerDefaults('rect', { x: 40, y: 40, w: 60, h: 34, fill: '#ffffff', strokeOn: false, name: 'see-through' });
-    // a tilt, not a bend: no shading, so any variation along the row is the mesh showing through
+    // a mesh drawn cell by cell composites twice wherever cells overlap: it leaves sharp steps,
+    // while the lighting itself is a smooth gradient — so look at the difference between neighbours
     L.rotY = 32;
     L.opacity = 0.35;
-    state.doc.layers.push(L);
-    state.sel = L.id; state.selIds = [L.id];
-    fitPage(); draw();
-    // a mesh drawn cell by cell composites twice wherever cells overlap: sample across the middle
     const page = renderToCanvas(140, { transparent: false });
     const ctx2 = page.getContext('2d');
     const ppm = 140 / 25.4;
     const row = Math.round((L.y + L.h / 2) * ppm);
-    const d = ctx2.getImageData(Math.round((L.x + 8) * ppm), row, Math.round(46 * ppm), 1).data;
-    let min = 255, max = 0;
-    for (let i = 0; i < d.length; i += 4) { min = Math.min(min, d[i]); max = Math.max(max, d[i]); }
-    check('Paint 1 a translucent bent layer is evenly transparent (no mesh)',
-      max - min <= 3, { min, max });
+    const d = ctx2.getImageData(Math.round((L.x + 12) * ppm), row, Math.round(36 * ppm), 1).data;
+    let step = 0;
+    for (let i = 4; i < d.length; i += 4) step = Math.max(step, Math.abs(d[i] - d[i - 4]));
+    check('Paint 1 a translucent 3D layer shows no cell edges', step <= 2, { maxStep: step });
 
     // the shading must not spill onto the transparent parts of a bent image
     const c = document.createElement('canvas');

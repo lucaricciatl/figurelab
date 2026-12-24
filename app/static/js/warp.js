@@ -164,14 +164,13 @@ function drawMesh(ctx, src, srcRect, at, opts = {}) {
 
 function shadeSurface(ctx, outline, at, opts) {
   const axis = opts.shadeAxis === 'y' ? 'y' : 'x';
-  const S = 48;
+  const S = 40;
   const pAt = axis === 'y' ? t => at(0.5, t) : t => at(t, 0.5);
   const eps = 1 / 220;
   const normalAt = t => {
     const p = axis === 'y' ? at(0.5, t) : at(t, 0.5);
     const a = axis === 'y' ? at(0.5, Math.min(1, t + eps)) : at(Math.min(1, t + eps), 0.5);
     const b = axis === 'y' ? at(0.5, Math.max(0, t - eps)) : at(Math.max(0, t - eps), 0.5);
-    // tangent along the bend, and one across it, give the surface normal
     const p2 = axis === 'y' ? at(0.5 + eps, t) : at(t, 0.5 + eps);
     return normalOf3(p, a, b, p2);
   };
@@ -179,28 +178,26 @@ function shadeSurface(ctx, outline, at, opts) {
   const start = pAt(0), endP = pAt(1);
   if (!start || !endP || Math.hypot(endP.x - start.x, endP.y - start.y) < 1e-6) return;
 
-  const dark = ctx.createLinearGradient(start.x, start.y, endP.x, endP.y);
-  const light = ctx.createLinearGradient(start.x, start.y, endP.x, endP.y);
-  let anyDark = false, anyLight = false;
+  // A flat sheet faces the viewer and gets no shading at all; only the part that turned away from
+  // the light darkens. `flat` is the luminance a surface parallel to the page would receive.
+  const flat = L[2];
+  const grad = ctx.createLinearGradient(start.x, start.y, endP.x, endP.y);
+  let any = false;
   for (let i = 0; i <= S; i++) {
     const t = i / S;
     const n = normalAt(t);
-    if (!n) continue;
+    if (!n) { grad.addColorStop(t, 'rgba(0,0,0,0)'); continue; }
     const lam = Math.max(0, n.nx * L[0] + n.ny * L[1] + n.nz * L[2]);
-    // ambient floor keeps the far side readable; the gap to 1 is what reads as depth
-    const a = Math.min(0.72, Math.max(0, 1 - (0.34 + 0.66 * lam)));
-    const s = Math.min(0.34, Math.pow(lam, 14) * 0.55);
-    dark.addColorStop(t, `rgba(0,0,0,${a.toFixed(3)})`);
-    light.addColorStop(t, `rgba(255,255,255,${s.toFixed(3)})`);
-    if (a > 0.01) anyDark = true;
-    if (s > 0.01) anyLight = true;
+    const turned = Math.max(0, flat - lam);          // 0 when parallel to the page
+    const a = Math.min(0.5, turned * 0.7);
+    grad.addColorStop(t, `rgba(0,0,0,${a.toFixed(3)})`);
+    if (a > 0.004) any = true;
   }
+  if (!any) return;
   ctx.save();
-  // fill the silhouette itself: clip() only limits a path, and fill() paints the *current* path,
-  // which would be whichever triangle happened to be traced last
   ctx.globalCompositeOperation = 'source-atop';
-  if (anyDark) { ctx.fillStyle = dark; ctx.fill(outline); }
-  if (anyLight) { ctx.fillStyle = light; ctx.fill(outline); }
+  ctx.fillStyle = grad;
+  ctx.fill(outline);
   ctx.restore();
 }
 

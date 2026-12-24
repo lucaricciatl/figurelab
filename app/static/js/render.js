@@ -108,7 +108,7 @@ function paintImage(ctx, L) {
       };
     if (warped) {
       paintMesh(ctx, L, layerRasterBox(L), c2 => drawMapped(c2, src, srcRect, layerMesh(L),
-        { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L), shadeAxis: bendAxis(L) }));
+        { subdiv: 26, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: (has3d(L) || hasBend(L)), shadeAxis: bendAxis(L), light: layerLight(L) }));
     } else if (vig) {
       ctx.drawImage(vig, 0, 0, L.w, L.h);
     } else {
@@ -138,23 +138,23 @@ function paintImage(ctx, L) {
 // quad/tilt (normalised). Returns (u,v) -> local mm.
 export function layerMesh(L) {
   const w = Math.max(1e-3, L.w), h = Math.max(1e-3, L.h);
-  if (!hasBend(L)) {
-    // flat sheet: the tilt is a homography of the box, which is exactly a rotation + projection
-    const m = squareToQuad(layerQuad(L));
-    return (u, v) => { const q = mapPoint(m, u, v); return { x: q.x * w, y: q.y * h, z: 0 }; };
-  }
-  // bent sheet: build the point in 3D (deform → bend → tilt) and project it once. Applying the
-  // tilt homography to already-bent 2D coordinates threw the bend's depth away, which is exactly
-  // why a tilted bend still looked flat.
+  const threeD = has3d(L) || hasBend(L);
   const mq = squareToQuad(warpQuad(L));
+  if (!threeD) {
+    // flat sheet: the manual deform is a plain homography of the box
+    return (u, v) => { const q = mapPoint(mq, u, v); return { x: q.x * w, y: q.y * h, z: 0 }; };
+  }
+  // The sheet is built in 3D — deform, then bend, then the tilt rotation — and projected once.
   const ax = (Number(L.rotX) || 0) * Math.PI / 180;
   const ay = (Number(L.rotY) || 0) * Math.PI / 180;
   const cx = Math.cos(ax), sx = Math.sin(ax);
   const cy = Math.cos(ay), sy = Math.sin(ay);
-  const D = bendCamera(L);
+  // one camera per layer: the bend needs a close one, a plain tilt keeps the long lens it always had
+  const D = hasBend(L) ? bendCamera(L) : 2.6 * Math.max(w, h);
+  const bent = hasBend(L);
   return (u, v) => {
-    const b = bendPoint(L, u, v);
-    const q = mapPoint(mq, b.x / w, b.y / h);       // manual deform, still flat
+    const b = bent ? bendPoint(L, u, v) : { x: u * w, y: v * h, z: 0 };
+    const q = mapPoint(mq, b.x / w, b.y / h);
     const x0 = q.x * w - w / 2;
     const y0 = q.y * h - h / 2;
     const z0 = b.z;
@@ -165,6 +165,15 @@ export function layerMesh(L) {
     const f = D / Math.max(1e-6, D - z2);
     return { x: x2 * f + w / 2, y: y1 * f + h / 2, z: z2 };
   };
+}
+
+// The light lives on the page, not on the layer: rotating an object must not drag the light with it.
+// The mesh works in the layer's own (already rotated) frame, so the direction is rotated back.
+export function layerLight(L) {
+  const base = [-0.42, -0.55, 0.72];
+  const a = -(Number(L.rot) || 0) * Math.PI / 180;
+  const cos = Math.cos(a), sin = Math.sin(a);
+  return [base[0] * cos - base[1] * sin, base[0] * sin + base[1] * cos, base[2]];
 }
 
 function paintShape(ctx, L) {
@@ -510,7 +519,7 @@ export function paintLayer(ctx, L) {
     const flat = rasterLayerToCanvas(L, 260);
     paintMesh(ctx, L, layerRasterBox(L), c2 => drawMapped(c2, flat,
       { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
-      { subdiv: 28, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: hasBend(L), shadeAxis: bendAxis(L) }));
+      { subdiv: 28, overlap: 2.6 / Math.max(0.2, scalePxPerMm()), shade: (has3d(L) || hasBend(L)), shadeAxis: bendAxis(L), light: layerLight(L) }));
     ctx.restore();
     return;
   }
@@ -1196,7 +1205,7 @@ export function renderDeformedRaster(L, dpi = 150) {
   ctx.translate(-box.x, -box.y);
   const flat = rasterLayerToCanvas(L, dpi);      // the layer itself, undeformed
   drawMapped(ctx, flat, { x: 0, y: 0, w: flat.width, h: flat.height }, layerMesh(L),
-    { subdiv: 28, overlap: 2.6 / ppm, shade: hasBend(L), shadeAxis: bendAxis(L) });
+    { subdiv: 28, overlap: 2.6 / ppm, shade: (has3d(L) || hasBend(L)), shadeAxis: bendAxis(L), light: layerLight(L) });
   ctx.restore();
   return { canvas: c, box };
 }
