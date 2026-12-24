@@ -379,6 +379,7 @@ function onDown(e) {
       }
       // pressing an object that is already part of the selection keeps the whole set, so a drag
       // moves everything that is selected; pressing a new one selects it (or its group) first
+      // a grouped object is never picked on its own: the click always takes the whole group
       if (isSelected(hit.id)) selectMany(selectionIds(), hit.id);
       else selectMany(withGroups([hit.id]), hit.id);
       drag.mode = 'move'; drag.layerId = hit.id;

@@ -160,12 +160,14 @@ is never exported.
 width every new line and shape starts with, and **Apply to all shapes** stamps it on every stroked
 layer at once (undoable). Per-layer Width still overrides it for a single shape.
 
-**A group is one object** — a group (or any multi-selection) gets the same treatment as a single layer:
-one box around all of it with the eight resize handles (dragging a corner or edge scales every member —
-geometry, images and type sizes together), the round grip that rotates the lot and the square grip that
-tips it out of the page, plus X / Y / W / H / Rotate / Tilt X / Tilt Y in the inspector. Duplicate,
-delete, lock, nudge, align and the stacking moves all act on the group as a block, and one undo takes
-the whole thing back. the round grip rotates everything about the centre of the
+**Groups: separate objects that move together** — a group is not a merged object; it is its members.
+Anything you apply to the group is applied to *every* member, solidly: one box around the lot with the
+eight resize handles (scaling geometry, images and type sizes together), the round grip that turns them
+about the shared centre, the square grip that tips them out of the page with one camera and one pair of
+angles, plus X / Y / W / H / Rotate / Tilt X / Tilt Y in the inspector, and duplicate, delete, lock,
+nudge, align and the stacking moves. You cannot pick a member on its own — any click on the group
+selects the whole group, and the group panel lists the parts read-only; **Ungroup** when you really
+want to touch one object by itself. the round grip rotates everything about the centre of the
 selection (Shift snaps to 15°, and every member keeps its distance from the centre), the square grip
 tips the whole selection out of the page — one camera for the group, one pair of angles for every
 member, so the members foreshorten together instead of each rotating on its own.

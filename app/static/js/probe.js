@@ -539,6 +539,54 @@ export async function run() {
     draw();
   }
 
+  // ---------------------------------------------------------------- M. one group, every member
+  {
+    setTool('select');
+    state.doc.layers = [];
+    state.doc.groups = [];
+    state.enterGroup = null;
+    const a = layerDefaults('rect', { x: 30, y: 30, w: 30, h: 20, fill: '#dfe7ff', strokeOn: true, name: 'a' });
+    const b = layerDefaults('rect', { x: 70, y: 30, w: 30, h: 20, fill: '#ffe9df', strokeOn: true, name: 'b' });
+    state.doc.layers.push(a, b);
+    selectMany([a.id, b.id], b.id);
+    groupSelection('Pair');
+    fitPage(); draw();
+
+    // clicking a member outside still picks up the whole group
+    state.sel = null; state.selIds = []; draw();
+    pointer('pointerdown', S2D(40, 40));
+    pointer('pointerup', S2D(40, 40));
+    check('M1 clicking a member selects the whole group', selectionIds().length === 2, { n: selectionIds().length });
+
+    // the parts remain separate objects in the document
+    check('M2 the members are still separate layers with their own geometry',
+      state.doc.layers.length === 2 && state.doc.layers.every(l => l.w === 30 && l.h === 20),
+      { layers: state.doc.layers.map(l => [l.name, l.w, l.h]) });
+
+    // double-clicking a member does not step inside: it stays the whole group
+    state.sel = null; state.selIds = []; draw();
+    pointer('pointerdown', S2D(40, 40));
+    pointer('pointerup', S2D(40, 40));
+    pointer('pointerdown', S2D(40, 40));
+    pointer('pointerup', S2D(40, 40));
+    check('M3 a member can never be selected on its own', selectionIds().length === 2,
+      { n: selectionIds().length });
+
+    // every operation reaches every member: drag once, both move by the same amount
+    const before = { a: findLayer(a.id).x, b: findLayer(b.id).x };
+    pointer('pointerdown', S2D(38, 38));
+    for (let i = 1; i <= 6; i++) pointer('pointermove', S2D(38 + i, 38 + i));
+    pointer('pointerup', S2D(44, 44));
+    check('M4 one drag moves every member by the same amount',
+      Math.abs((findLayer(a.id).x - before.a) - (findLayer(b.id).x - before.b)) < 1e-6
+      && Math.abs(findLayer(a.id).x - before.a) > 1,
+      { a: +(findLayer(a.id).x - before.a).toFixed(2), b: +(findLayer(b.id).x - before.b).toFixed(2) });
+
+    state.doc.layers = [];
+    state.doc.groups = [];
+    draw();
+  }
+
   // ---------------------------------------------------------------- U. a group is one object
   {
     setTool('select');

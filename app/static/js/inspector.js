@@ -214,8 +214,19 @@ export function renderInspector() {
     title.textContent = g ? 'Group' : `${many.length} objects`;
     body.append(group(g ? 'Group' : 'Selection', b => {
       b.append(h('div', 'insp-empty', g
-        ? `${g.name} — ${many.length} members. They select and move as one.`
+        ? `${g.name} — ${many.length} separate objects. Every move, resize, turn and tilt below is applied to all of them together.`
         : `${many.length} objects selected. Shift-click adds or removes, drag on empty canvas to band-select.`));
+      if (g) {
+        // the parts are listed for information only — picking one selects the whole group again
+        const list = h('div', 'members');
+        for (const m of [...many].reverse()) {
+          const row = h('div', 'memberrow');
+          row.append(h('span', 'mtype', TYPE_GLYPH[m.type] || '□'), h('span', 'mname', m.name || m.type));
+          list.append(row);
+        }
+        b.append(list);
+        b.append(h('div', 'insp-empty', 'A group is edited as a whole; Ungroup to touch one object on its own.'));
+      }
       if (g) {
         b.append(btn('Ungroup', () => { ungroupSelection(); renderLayers(); renderInspector(); draw(); }));
       } else {
@@ -301,6 +312,13 @@ export function renderInspector() {
   }
 
   title.textContent = layerTitle(L);
+  if (L.gid && groupMembers(L.gid).length > 1) {
+    // a grouped layer is never edited alone: fall back to the whole group
+    const ids = groupMembers(L.gid).map(m => m.id);
+    selectMany(ids, ids[ids.length - 1]);
+    renderLayers(); renderInspector(); draw();
+    return;
+  }
   syncCropButtons(!!state.cropEdit);
 
   if (state.cropEdit && state.cropEdit.id === L.id) {
