@@ -563,3 +563,7 @@ body { -webkit-touch-callout: none; }
 .holerow { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .holenote { opacity: .6; font-size: 11px; padding-top: 2px; }
 .chip.danger { color: #ff6b63; }
+
+/* the cut dialog: keep the checkbox on one line next to its label */
+#cutModal .mrow > .check { flex: 1; white-space: nowrap; }
+#cutModal select.text { flex: 1; min-width: 0; }

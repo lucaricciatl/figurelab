@@ -13,7 +13,7 @@
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/static/icon.svg" />
 <title>FigureLab — scientific figure editor</title>
-<link rel="stylesheet" href="/static/css/app.css?v=0.6.19" />
+<link rel="stylesheet" href="/static/css/app.css?v=0.6.20" />
 </head>
 <body data-view="gallery">
 
@@ -234,6 +234,20 @@
     </div>
   </div>
 
+  <div id="cutModal" class="modal hidden">
+    <h2>Cut a shape out of another</h2>
+    <div class="mrow"><label>Cut out of</label><select id="cutBaseSel" class="text"></select></div>
+    <div class="mrow"><label>with shape</label><select id="cutCutterSel" class="text"></select></div>
+    <div class="mrow"><label>Afterwards</label>
+      <label class="check inline"><input id="cutKeep" type="checkbox" /><span>keep the cutting shape</span></label>
+    </div>
+    <div class="mnote" id="cutNote">The second shape is removed from the first one where they overlap.</div>
+    <div class="mfoot">
+      <button id="btnCutCancel" class="btn ghost">Cancel</button>
+      <button id="btnCutOk" class="btn accent">Cut</button>
+    </div>
+  </div>
+
   <div id="fontModal" class="modal wide hidden">
     <h2>Font</h2>
     <input id="fontSearch" class="text" placeholder="search installed families — montserrat, garamond, futura, menlo…" style="margin-bottom:10px" />
@@ -320,6 +334,6 @@
   <button id="btnReloadNow" class="btn accent">Reload</button>
 </div>
 
-<script type="module" src="/static/js/main.js?v=0.6.19"></script>
+<script type="module" src="/static/js/main.js?v=0.6.20"></script>
 </body>
 </html>

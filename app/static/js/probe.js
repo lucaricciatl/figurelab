@@ -1120,6 +1120,32 @@ export async function run() {
       state.doc.layers.length === 3 && !!restored && !(restored.cuts || []).length,
       { layers: state.doc.layers.length, cuts: ((restored || {}).cuts || []).length });
 
+    // the dialog lets you say which shape is cut out of which
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const plate = layerDefaults('rect', { x: 24, y: 26, w: 70, h: 46, fill: '#cfe0ff', strokeOn: true, strokeW: 1.2, name: 'plate' });
+    const holeA = layerDefaults('ellipse', { x: 40, y: 38, w: 22, h: 18, strokeOn: true, name: 'holeA' });
+    const nick = layerDefaults('rect', { x: 66, y: 52, w: 18, h: 14, strokeOn: true, name: 'nick' });
+    state.doc.layers.push(plate, holeA, nick);
+    state.sel = plate.id; state.selIds = [plate.id];
+    fitPage(); renderLayers(); renderInspector(); draw();
+    const { openCutDialog } = await import('./cutdialog.js');
+    openCutDialog();
+    const selC = document.querySelector('#cutCutterSel');
+    const options = [...selC.options].map(o => [o.value, o.textContent]);
+    selC.value = nick.id;
+    selC.dispatchEvent(new Event('change', { bubbles: true }));
+    document.querySelector('#cutKeep').checked = true;      // this time the cutter stays
+    document.querySelector('#btnCutOk').click();
+    const h = (plate.cuts || [])[0] || {};
+    check('Cut 6 the dialog cuts the pair you pick, and can keep the cutter',
+      options.length === 3 && (plate.cuts || []).length === 1 && Math.abs(h.cx - 51) < 1
+      && Math.abs(h.ry - 7) < 0.1 && state.doc.layers.length === 3 && !(holeA.cuts || []).length,
+      { options: options.map(o => o[1]), holes: (plate.cuts || []).length, cx: h.cx, ry: h.ry, layers: state.doc.layers.length });
+
+    state.doc.layers = [];
+    draw();
+
     // a cutter that only partly overlaps must not leave a crescent of itself outside the shape
     state.doc.layers = [];
     state.doc.groups = [];

@@ -361,6 +361,12 @@ export function renderInspector() {
       }));
 
       const cuttable = many.filter(l => l.type === 'rect' || l.type === 'ellipse').length;
+      if (cuttable >= 1) {
+        b.append(btn('Cut\u2026 choose the two shapes', async () => {
+          const { openCutDialog } = await import('./cutdialog.js');
+          openCutDialog();
+        }));
+      }
       if (cuttable >= 2) {
         b.append(btn('Cut out the front shape', async () => {
           const { cutSelection } = await import('./model.js');

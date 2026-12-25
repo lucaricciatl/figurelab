@@ -138,6 +138,15 @@ function objectMenuItems(ctx) {
     { sep: true },
   ];
   const cuttable = layers.filter(isCuttable).length;
+  items.push({
+    label: 'Cut\u2026 choose the two shapes',
+    title: 'Pick which shape is cut out of which, by name',
+    action: async () => {
+      const { openCutDialog } = await import('./cutdialog.js');
+      openCutDialog();
+    },
+  });
+  items.push({ sep: true });
   if (cuttable >= 2) {
     items.push({ label: 'Cut out the front shape', title: 'The top-most selected shape is removed from the others', action: () => { const n = cutSelection(); if (n) emit('toast', 'Cut out'); afterEdit(); } });
     items.push({ sep: true });
