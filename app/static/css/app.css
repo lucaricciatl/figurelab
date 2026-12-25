@@ -557,3 +557,9 @@ body { -webkit-touch-callout: none; }
 }
 .layeractions .act:hover { background: #262e39; border-color: #3a4453; }
 .layeractions .act.off { opacity: .38; }
+
+/* holes punched out of a shape */
+.holecard { border: 1px solid var(--line, #2a2f38); border-radius: 6px; padding: 6px; margin: 6px 0; }
+.holerow { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.holenote { opacity: .6; font-size: 11px; padding-top: 2px; }
+.chip.danger { color: #ff6b63; }

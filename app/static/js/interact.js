@@ -315,15 +315,28 @@ function onDown(e) {
     if (state.cutBase) {
       const base = findLayer(state.cutBase);
       const target = topLayerAt(state.doc, p, screenToMm(drag.touch ? 10 : 4));
-      state.cutBase = null;
-      if (base && target && target.id !== base.id && isCuttable(target)) {
+      state.hoverCut = null;
+      if (!base) { state.cutBase = null; draw(); return; }
+      if (target && target.id === base.id) {
+        // clicking the base itself means "enough": the holes are already punched
+        state.cutBase = null;
+        emit('toast', 'Cut finished');
+        draw(); updateCursor(pos);
+        return;
+      }
+      if (target && target.id !== base.id && isCuttable(target)) {
+        // the mode stays open, so several shapes can be punched out one after another
         cutWith(base, target);
-        state.doc.layers = state.doc.layers.filter(l => l.id !== target.id);
+        const holes = Array.isArray(base.cuts) ? base.cuts.length : 0;
+        if (!drag.alt) state.doc.layers = state.doc.layers.filter(l => l.id !== target.id);
         selectMany([base.id], base.id);
-        emit('toast', 'Cut out');
-        emit('layers'); emit('selection'); draw();
+        emit('layers'); emit('selection');
+        emit('toast', `Cut out — ${holes} hole${holes === 1 ? '' : 's'}, click another shape or Esc`);
+        draw();
       } else {
-        emit('toast', 'Cut cancelled');
+        // empty canvas: finish rather than silently doing nothing
+        state.cutBase = null;
+        emit('toast', holesDone(base) ? 'Cut finished' : 'Cut cancelled');
         draw();
       }
       updateCursor(pos);
@@ -1118,8 +1131,20 @@ function fitSelectionToPage(L) {
 }
 
 // ------------------------------------------------------------------ cursor
+function holesDone(L) {
+  return !!(L && Array.isArray(L.cuts) && L.cuts.length);
+}
+
 export function updateCursor(pos) {
-  if (state.cutBase) { canvasState.cv.style.cursor = 'crosshair'; return; }
+  if (state.cutBase) {
+    canvasState.cv.style.cursor = 'crosshair';
+    // show which shape the next click would punch out
+    const p = pos ? screenToDoc(pos.x, pos.y) : null;
+    const hit = p ? topLayerAt(state.doc, p, screenToMm(4)) : null;
+    const next = hit && hit.id !== state.cutBase && isCuttable(hit) ? hit.id : null;
+    if (next !== state.hoverCut) { state.hoverCut = next; draw(); }
+    return;
+  }
   const cv = canvasState.cv;
   if (!cv) return;
   if (drag.mode === 'pan') { cv.style.cursor = 'grabbing'; return; }

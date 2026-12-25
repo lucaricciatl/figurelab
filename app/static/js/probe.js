@@ -11,6 +11,7 @@ import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextM
 import { renderLayers, renderInspector } from './inspector.js';
 import { moveSelectionZ } from './ctxmenu.js';
 import { fitPage, enterCrop, applyCrop, setTool, setLineTool } from './interact.js';
+import { pointInHole } from './cut.js';
 import { layerQuad, has3d, isDeformed } from './warp.js';
 import { buildSVG } from './export.js';
 import { buildPDF } from './pdf.js';
@@ -1118,6 +1119,50 @@ export async function run() {
     check('W6 undo restores the cutter and removes the hole',
       state.doc.layers.length === 3 && !!restored && !(restored.cuts || []).length,
       { layers: state.doc.layers.length, cuts: ((restored || {}).cuts || []).length });
+
+    // the cut tool stays open so several shapes can be punched out in a row
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const b3 = layerDefaults('rect', { x: 30, y: 30, w: 80, h: 54, fill: '#dfe7ff', strokeOn: true, name: 'plate' });
+    const k1 = layerDefaults('ellipse', { x: 44, y: 44, w: 20, h: 16, strokeOn: true, name: 'k1' });
+    const k2 = layerDefaults('rect', { x: 78, y: 54, w: 18, h: 18, strokeOn: true, name: 'k2' });
+    state.doc.layers.push(b3, k1, k2);
+    state.sel = b3.id; state.selIds = [b3.id];
+    fitPage(); renderLayers(); renderInspector(); draw();
+    state.cutBase = b3.id;
+    const cv2 = document.querySelector('#cv');
+    const rr = cv2.getBoundingClientRect();
+    const tap = L => {
+      const sp = docToScreen({ x: L.x + L.w / 2, y: L.y + L.h / 2 });
+      const o = { bubbles: true, clientX: sp.x + rr.left, clientY: sp.y + rr.top, button: 0, buttons: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' };
+      cv2.dispatchEvent(new PointerEvent('pointerdown', o));
+      cv2.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 }));
+    };
+    tap(k1);
+    const firstHole = (b3.cuts || []).length;
+    const stayed = !!state.cutBase;
+    tap(k2);
+    const twoHoles = (b3.cuts || []).length;
+    check('Cut 1 the cut tool stays open and punches several holes in a row',
+      firstHole === 1 && stayed && twoHoles === 2 && state.doc.layers.length === 1,
+      { firstHole, stayed, twoHoles, layers: state.doc.layers.length });
+
+    // and every hole stays editable afterwards
+    const hole2 = b3.cuts[0];
+    const beforeCx = hole2.cx;
+    hole2.cx += 10;
+    const moved = pointInHole(b3, hole2.cx + 1, hole2.cy);
+    hole2.cx = beforeCx;
+    renderInspector();
+    const cards = document.querySelectorAll('#inspectorBody .holecard').length;
+    const hasFill = [...document.querySelectorAll('#inspectorBody button')].some(x => /Fill all holes/.test(x.textContent));
+    check('Cut 2 each hole stays editable after the cut',
+      moved && cards === 2 && hasFill, { moved, cards, hasFill });
+
+    state.cutBase = null;
+    state.doc.layers = [];
+    renderInspector();
+    draw();
 
     // the layers-panel button does the same job
     state.doc.layers = [];

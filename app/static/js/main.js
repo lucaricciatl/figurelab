@@ -22,7 +22,7 @@ import { showModal, hideModal, modalOpen, askTitle, askConfirm } from './modal.j
 import { gallery, wireGallery, showGallery, refresh as refreshGallery, setGalleryNav } from './gallery.js';
 import * as io from './io.js';
 
-const BUILD = '0.6.17';
+const BUILD = '0.6.18';
 const $ = s => document.querySelector(s);
 
 const ui = {
@@ -475,6 +475,14 @@ function onKeyDown(e) {
   const mod = e.metaKey || e.ctrlKey;
   const inGallery = document.body.dataset.view === 'gallery';
 
+  // an open cut / crop / deform mode is the first thing Escape should leave
+  if (e.key === 'Escape' && state.cutBase) {
+    state.cutBase = null;
+    state.hoverCut = null;
+    emit('toast', 'Cut finished');
+    draw();
+    return;
+  }
   if (e.key === 'Escape' && modalOpen()) { e.preventDefault(); hideModal(); return; }
   if (e.key === 'Escape' && sideOpen()) { setSide(false); return; }
 

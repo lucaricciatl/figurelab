@@ -585,6 +585,40 @@ export function drawMarquee(ctx) {
   ctx.restore();
 }
 
+// While the cut tool waits for its cutter, show the base and the shape under the cursor.
+function drawCutOverlay(ctx) {
+  if (!state.cutBase) return;
+  const base = state.doc.layers.find(l => l.id === state.cutBase);
+  const hover = state.hoverCut ? state.doc.layers.find(l => l.id === state.hoverCut) : null;
+  const box = L => {
+    const S = scalePxPerMm();
+    const c = layerCenter(L);
+    ctx.save();
+    ctx.translate(docToScreen({ x: c.x, y: c.y }).x, docToScreen({ x: c.x, y: c.y }).y);
+    ctx.rotate((L.rot || 0) * Math.PI / 180);
+    ctx.strokeStyle = 'rgba(224,64,58,.95)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash(L === base ? [6, 4] : []);
+    if (L.type === 'ellipse') {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, (L.w / 2) * S, (L.h / 2) * S, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.strokeRect((-L.w / 2) * S, (-L.h / 2) * S, L.w * S, L.h * S);
+    }
+    if (L === hover) {
+      ctx.setLineDash([]);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(224,64,58,1)';
+      if (L.type === 'ellipse') { ctx.beginPath(); ctx.ellipse(0, 0, (L.w / 2) * S + 1.5, (L.h / 2) * S + 1.5, 0, 0, Math.PI * 2); ctx.stroke(); }
+      else ctx.strokeRect((-L.w / 2) * S - 1.5, (-L.h / 2) * S - 1.5, L.w * S + 3, L.h * S + 3);
+    }
+    ctx.restore();
+  };
+  if (base) box(base);
+  if (hover) box(hover);
+}
+
 export function draw() {
   const { cv, ctx } = canvasState;
   if (!cv || !ctx) return;
@@ -639,6 +673,7 @@ export function draw() {
   else if (warpOn) drawWarpOverlay(ctx);
   else drawSelection(ctx);
   drawMarquee(ctx);
+  drawCutOverlay(ctx);
 }
 
 // ------------------------------------------------------------------ rulers

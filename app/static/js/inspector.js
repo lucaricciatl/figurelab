@@ -544,6 +544,51 @@ export function renderInspector() {
     body.append(gImage, gVig, gCrop, gFrame);
   }
 
+  // ---- holes punched out of a shape
+  if ((L.type === 'rect' || L.type === 'ellipse') && Array.isArray(L.cuts) && L.cuts.length) {
+    body.append(group(`Holes (${L.cuts.length})`, b => {
+      L.cuts.forEach((hole, i) => {
+        const box = h('div', 'holecard');
+        const head = h('div', 'holerow');
+        const kind = h('button', 'chip' + (hole.kind === 'ellipse' ? ' on' : ''), hole.kind === 'ellipse' ? 'Ellipse' : 'Rect');
+        kind.title = 'Switch this hole between a rectangle and an ellipse';
+        kind.addEventListener('click', () => {
+          pushUndo();
+          hole.kind = hole.kind === 'ellipse' ? 'rect' : 'ellipse';
+          changed(); emit('selection'); renderInspector(); draw();
+        });
+        const del = h('button', 'chip danger', '✕');
+        del.title = 'Fill this hole back in';
+        del.addEventListener('click', () => {
+          pushUndo();
+          L.cuts.splice(i, 1);
+          if (!L.cuts.length) L.cuts = [];
+          changed(); emit('selection'); renderInspector(); draw();
+        });
+        head.append(kind, del);
+        box.append(head);
+        box.append(pair(
+          numInput({ value: hole.cx, step: 0.5, min: -1e4, max: 1e4, onInput: v => { hole.cx = v; changed(); } }),
+          numInput({ value: hole.cy, step: 0.5, min: -1e4, max: 1e4, onInput: v => { hole.cy = v; changed(); } }),
+        ));
+        box.append(pair(
+          numInput({ value: hole.rx * 2, step: 0.5, min: 0.1, max: 1e4, onInput: v => { hole.rx = Math.max(0.05, v / 2); changed(); } }),
+          numInput({ value: hole.ry * 2, step: 0.5, min: 0.1, max: 1e4, onInput: v => { hole.ry = Math.max(0.05, v / 2); changed(); } }),
+        ));
+        box.append(unitRow('Angle', numInput({ value: hole.ang || 0, step: 1, min: -360, max: 360,
+          onInput: v => { hole.ang = v; changed(); } }), '°'));
+        const hint = h('div', 'holenote', 'X, Y = centre of the hole · W, H in mm');
+        box.append(hint);
+        b.append(box);
+      });
+      b.append(btn('Fill all holes', () => {
+        pushUndo();
+        L.cuts = [];
+        changed(); emit('selection'); renderInspector(); draw();
+      }));
+    }));
+  }
+
   // ---- rect / ellipse
   if (L.type === 'rect' || L.type === 'ellipse') {
     body.append(group('Fill & stroke', b => {
