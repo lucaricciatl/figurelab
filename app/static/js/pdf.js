@@ -7,7 +7,7 @@ import { layoutRich, SCRIPT } from './richtext.js';
 import { headGeometry, rasterLayerToCanvas, renderDeformedRaster, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
 import { shiftCmds } from './frame.js';
 import { isWarped, isDeformed, has3d } from './warp.js';
-import { shapeCmds, hasPerCorner } from './cut.js';
+import { shapeCmds, baseCmds, hasPerCorner } from './cut.js';
 import { hasBend } from './bend.js';
 import { standardPdfFamily } from './fonts.js';
 
@@ -291,10 +291,10 @@ class Page {
   // A closed outline built from frame commands (M / L / C / Z) in mm page coordinates.
   // `rot` rotates about (cx, cy) with the same matrix Page.image uses, so a frame and the
   // raster image inside it stay aligned.
-  cmdsPath(cmds, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1, blend = null, rot = 0, cx = 0, cy = 0, evenOdd = false } = {}) {
+  cmdsPath(cmds, { fill = null, stroke = null, lw = 0, dash = 0, alpha = 1, blend = null, rot = 0, cx = 0, cy = 0, evenOdd = false, noTransform = false } = {}) {
     this.save();
     this.applyGs(alpha, blend);
-    if (rot) {
+    if (!noTransform && rot) {
       const a = -rot * Math.PI / 180;
       const cos = Math.cos(a), sin = Math.sin(a);
       const X = this.X(cx), Y = this.Y(cy);
@@ -302,6 +302,12 @@ class Page {
       this.raw(`${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} 0 0 cm`);
       this.raw(`1 0 0 1 ${num(-X)} ${num(-Y)} cm`);
     }
+    this.emitCmds(cmds);
+    this.paint({ fill, stroke, lw, dash, evenOdd });
+    this.restore();
+  }
+
+  emitCmds(cmds) {
     for (const c of cmds) {
       if (c.t === 'M') this.raw(`${num(this.X(c.x))} ${num(this.Y(c.y))} m`);
       else if (c.t === 'L') this.raw(`${num(this.X(c.x))} ${num(this.Y(c.y))} l`);
@@ -311,8 +317,21 @@ class Page {
           `${num(this.X(c.x))} ${num(this.Y(c.y))} c`);
       } else if (c.t === 'Z') this.raw('h');
     }
-    this.paint({ fill, stroke, lw, dash, evenOdd });
-    this.restore();
+  }
+
+  // Set a clipping path and leave it in force: the caller must close it with restore().
+  clipCmds(cmds, { rot = 0, cx = 0, cy = 0 } = {}) {
+    this.save();
+    if (rot) {
+      const a = -rot * Math.PI / 180;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      const X = this.X(cx), Y = this.Y(cy);
+      this.raw(`1 0 0 1 ${num(X)} ${num(Y)} cm`);
+      this.raw(`${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} 0 0 cm`);
+      this.raw(`1 0 0 1 ${num(-X)} ${num(-Y)} cm`);
+    }
+    this.emitCmds(cmds);
+    this.raw('W n');
   }
 
   image(name, w, h, cx, cy, rot, alpha = 1, blend = null) {
@@ -377,10 +396,16 @@ export async function buildPDF(opts = {}) {
       case 'rect': case 'ellipse': {
         if (Array.isArray(L.cuts) && L.cuts.length) {
           const c = layerCenter(L);
-          page.cmdsPath(shiftCmds(shapeCmds(L), L.x, L.y), {
+          const base = shiftCmds(baseCmds(L), L.x, L.y);
+          const all = shiftCmds(shapeCmds(L), L.x, L.y);
+          // clip the holes to the outline, then stroke the outline so its stroke stays whole
+          page.clipCmds(base, { rot: L.rot, cx: c.x, cy: c.y });
+          page.cmdsPath(all, {
             fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
-            lw: L.strokeW, dash: dashArray(L), alpha, blend, rot: L.rot, cx: c.x, cy: c.y, evenOdd: true,
+            lw: L.strokeW, dash: dashArray(L), alpha, blend, evenOdd: true, noTransform: true,
           });
+          if (L.strokeOn) page.cmdsPath(base, { stroke: L.stroke, lw: L.strokeW, dash: dashArray(L), noTransform: true });
+          page.restore();
           break;
         }
         if (L.type === 'ellipse') {

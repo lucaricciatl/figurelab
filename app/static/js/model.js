@@ -1,6 +1,6 @@
 // Document model, units, layer factories, undo.
 // All geometry lives in millimetres on the page; the screen transform is view-only.
-import { holeFromCutter, pointInHole } from './cut.js';
+import { holeFromCutter, pointInHole, holeCoversBase } from './cut.js';
 
 export const PX_PER_MM = 96 / 25.4;      // CSS px per mm at zoom 1
 export const PT_TO_MM = 25.4 / 72;       // 1 pt in mm
@@ -699,11 +699,24 @@ export function isCuttable(L) {
 // Punch `cutter` out of `base` (both may be rotated and sit anywhere on the page).
 export function cutWith(base, cutter, opts = {}) {
   if (!isCuttable(base) || !isCuttable(cutter) || base.id === cutter.id) return false;
+  if (!overlaps(base, cutter)) return false;
   if (!opts.noUndo) pushUndo();
-  shapeCuts(base).push(holeFromCutter(base, cutter, {
-    base: layerCenter(base), cutter: layerCenter(cutter),
-  }));
+  const hole = holeFromCutter(base, cutter, { base: layerCenter(base), cutter: layerCenter(cutter) });
+  shapeCuts(base).push(hole);
+  // a cutter that covers the shape completely leaves nothing behind: drop the empty shell
+  if (holeCoversBase(base, hole)) {
+    state.doc.layers = state.doc.layers.filter(l => l.id !== base.id);
+    return 'swallowed';
+  }
   return true;
+}
+
+// Rough but honest test: do the two axis-aligned boxes reach each other? A cut between shapes that
+// do not touch used to silence the cutter and change nothing else, which looked like a lost edit.
+export function overlaps(a, b) {
+  const ca = layerCenter(a), cb = layerCenter(b);
+  const hw = (a.w + b.w) / 2, hh = (a.h + b.h) / 2;
+  return Math.abs(ca.x - cb.x) < hw - 0.01 && Math.abs(ca.y - cb.y) < hh - 0.01;
 }
 
 // "Minus front": the top-most selected shape is cut out of the others, then removed.
@@ -713,11 +726,18 @@ export function cutSelection() {
   const set = new Set(picked.map(l => l.id));
   const ordered = state.doc.layers.filter(l => set.has(l.id));   // bottom → top
   const cutter = ordered[ordered.length - 1];
-  const bases = ordered.slice(0, -1);
+  const bases = ordered.slice(0, -1).filter(b => overlaps(b, cutter));
+  if (!bases.length) {
+    // nothing overlapped: leave the drawing exactly as it was
+    emit('toast', 'Nothing to cut — the shapes do not overlap');
+    return 0;
+  }
   pushUndo();
   for (const b of bases) cutWith(b, cutter, { noUndo: true });
   state.doc.layers = state.doc.layers.filter(l => l.id !== cutter.id);
-  selectMany(bases.map(b => b.id), bases[bases.length - 1].id);
+  const left = bases.filter(b => state.doc.layers.some(l => l.id === b.id));
+  if (left.length) selectMany(left.map(b => b.id), left[left.length - 1].id);
+  else { state.sel = null; state.selIds = []; }
   changed(); emit('layers'); emit('selection');
   return bases.length;
 }

@@ -1120,6 +1120,49 @@ export async function run() {
       state.doc.layers.length === 3 && !!restored && !(restored.cuts || []).length,
       { layers: state.doc.layers.length, cuts: ((restored || {}).cuts || []).length });
 
+    // a cutter that only partly overlaps must not leave a crescent of itself outside the shape
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const ov = layerDefaults('rect', { x: 30, y: 30, w: 60, h: 40, fill: '#cfe0ff', strokeOn: true, strokeW: 1.2, name: 'base' });
+    const cut1 = layerDefaults('ellipse', { x: 78, y: 44, w: 30, h: 22, strokeOn: true, name: 'straddler' });
+    state.doc.layers.push(ov, cut1);
+    selectMany([ov.id, cut1.id], cut1.id);
+    cutSelection();
+    fitPage(); draw();
+    const cutPage = renderToCanvas(160, { transparent: false });
+    const cppm = 160 / 25.4;
+    const px = (x, y) => cutPage.getContext('2d').getImageData(Math.round(x * cppm), Math.round(y * cppm), 1, 1).data;
+    const outside = px(94, 44);            // inside the cutter, but outside the shape
+    const removed = px(80, 50);            // inside the cutter and inside the shape
+    const body = px(40, 40);
+    check('Cut 3 a hole that straddles the edge is clipped to the shape',
+      outside[0] > 250 && outside[1] > 250 && outside[2] > 250
+      && removed[0] < 60 && body[0] > 180,
+      { outside: [outside[0], outside[1], outside[2]], removed: [removed[0], removed[1], removed[2]], body: body[0] });
+
+    // shapes that do not touch: the action must change nothing at all
+    state.doc.layers = [];
+    const far1 = layerDefaults('rect', { x: 20, y: 20, w: 30, h: 20, strokeOn: true, name: 'far1' });
+    const far2 = layerDefaults('ellipse', { x: 90, y: 60, w: 24, h: 18, strokeOn: true, name: 'far2' });
+    state.doc.layers.push(far1, far2);
+    selectMany([far1.id, far2.id], far2.id);
+    const kept = cutSelection();
+    check('Cut 4 cutting shapes that do not overlap leaves everything untouched',
+      kept === 0 && state.doc.layers.length === 2 && !(far1.cuts || []).length,
+      { returned: kept, layers: state.doc.layers.length });
+
+    // a cutter that covers the shape completely must take the empty shell with it
+    state.doc.layers = [];
+    const small = layerDefaults('rect', { x: 60, y: 40, w: 30, h: 20, strokeOn: true, name: 'small' });
+    const big = layerDefaults('ellipse', { x: 40, y: 25, w: 70, h: 46, strokeOn: true, name: 'big' });
+    state.doc.layers.push(small, big);
+    selectMany([small.id, big.id], big.id);
+    cutSelection();
+    check('Cut 5 a shape that is cut away completely is removed, not left empty',
+      state.doc.layers.length === 0, { layers: state.doc.layers.map(l => l.name) });
+    state.doc.layers = [];
+    draw();
+
     // the cut tool stays open so several shapes can be punched out in a row
     state.doc.layers = [];
     state.doc.groups = [];

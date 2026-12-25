@@ -8,7 +8,7 @@ import { fontStack } from './fonts.js';
 import { getAsset, vignetteCanvas } from './assets.js';
 import { drawRich, layoutRich } from './richtext.js';
 import { frameShape, frameCmds, frameRadius, tracePath } from './frame.js';
-import { shapeCmds, hasPerCorner } from './cut.js';
+import { shapeCmds, baseCmds, hasPerCorner } from './cut.js';
 import { hasBend, bendPoint, bendBounds, canBend, bendAxis, bendCamera } from './bend.js';
 import { isWarped, has3d, isDeformed, layerQuad, warpQuad, quadToLocal, drawWarped, drawMapped, squareToQuad, mapPoint } from './warp.js';
 
@@ -183,9 +183,20 @@ function paintShape(ctx, L) {
   ctx.lineCap = dash.length && dash[0] <= 0.1 ? 'round' : 'butt';
   // a cut shape is one path: outline plus holes, filled even-odd so the holes are empty
   if (Array.isArray(L.cuts) && L.cuts.length) {
-    tracePath(ctx, shapeCmds(L));
+    // the holes are clipped to the outline: a hole that straddles the edge must not leave a
+    // crescent of itself hanging outside the shape
+    ctx.save();
+    ctx.beginPath(); tracePath(ctx, baseCmds(L)); ctx.clip();
+    ctx.beginPath(); tracePath(ctx, shapeCmds(L));
     if (L.fillOn) { ctx.fillStyle = L.fill; ctx.fill('evenodd'); }
     if (L.strokeOn && L.strokeW > 0) {
+      ctx.setLineDash(dash); ctx.lineWidth = L.strokeW; ctx.strokeStyle = L.stroke; ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+    if (L.strokeOn && L.strokeW > 0) {
+      // the outline is stroked unclipped, otherwise half of its width would be cut away
+      ctx.beginPath(); tracePath(ctx, baseCmds(L));
       ctx.setLineDash(dash); ctx.lineWidth = L.strokeW; ctx.strokeStyle = L.stroke; ctx.stroke();
       ctx.setLineDash([]);
     }

@@ -48,14 +48,51 @@ export function hasPerCorner(L) {
   return new Set(r.map(v => v.toFixed(3))).size > 1;
 }
 
+// Outline of the shape itself, without its holes.
+export function baseCmds(L) {
+  if (L.type === 'ellipse') return frameCmds('ellipse', L.w, L.h, 0);
+  return frameCmds(cornerRadii(L).some(r => r > 0) ? 'round' : 'rect', L.w, L.h, cornerRadii(L));
+}
+
 export function shapeCmds(L) {
-  const base = L.type === 'ellipse'
-    ? frameCmds('ellipse', L.w, L.h, 0)
-    : frameCmds(cornerRadii(L).some(r => r > 0) ? 'round' : 'rect', L.w, L.h, cornerRadii(L));
+  let out = baseCmds(L);
   const cuts = Array.isArray(L.cuts) ? L.cuts : [];
-  let out = base;
   for (const h of cuts) out = out.concat(holeCmds(h));
   return out;
+}
+
+// Does a hole reach outside the shape? Then the cut has to be clipped to the outline, otherwise a
+// hole that straddles the edge leaves a crescent of itself sitting outside the shape.
+export function holeCrossesEdge(L, h) {
+  const box = layerBoxOf(L);
+  const a = (h.ang || 0) * Math.PI / 180;
+  const cos = Math.cos(a), sin = Math.sin(a);
+  const corners = [[-h.rx, -h.ry], [h.rx, -h.ry], [h.rx, h.ry], [-h.rx, h.ry]];
+  for (const [dx0, dy0] of corners) {
+    const dx = dx0 * cos - dy0 * sin, dy = dx0 * sin + dy0 * cos;
+    const x = h.cx + dx, y = h.cy + dy;
+    if (x < -0.001 || y < -0.001 || x > box.w + 0.001 || y > box.h + 0.001) return true;
+  }
+  return false;
+}
+
+// Does this hole swallow the whole shape? Then the shape has nothing left to draw.
+export function holeCoversBase(L, h) {
+  const w = Math.max(0.01, L.w), hh = Math.max(0.01, L.h);
+  const a = -(h.ang || 0) * Math.PI / 180;
+  const cos = Math.cos(a), sin = Math.sin(a);
+  for (const [x, y] of [[0, 0], [w, 0], [w, hh], [0, hh]]) {
+    const dx = x - h.cx, dy = y - h.cy;
+    const u = (dx * cos - dy * sin) / Math.max(1e-6, h.rx);
+    const v = (dx * sin + dy * cos) / Math.max(1e-6, h.ry);
+    const inside = h.kind === 'ellipse' ? (u * u + v * v <= 1) : (Math.abs(u) <= 1 && Math.abs(v) <= 1);
+    if (!inside) return false;
+  }
+  return true;
+}
+
+function layerBoxOf(L) {
+  return { w: Math.max(0.01, L.w), h: Math.max(0.01, L.h) };
 }
 
 // Is a point already in local (mm) coordinates inside one of the holes?

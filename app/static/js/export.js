@@ -5,7 +5,7 @@ import { renderToCanvas, renderLayerRaster, renderDeformedRaster, syncTextMetric
 import { getAsset } from './assets.js';
 import { shiftCmds, pathD } from './frame.js';
 import { isWarped, isDeformed, has3d } from './warp.js';
-import { shapeCmds, hasPerCorner } from './cut.js';
+import { shapeCmds, baseCmds, hasPerCorner } from './cut.js';
 import { hasBend } from './bend.js';
 import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
 import { richToSVG } from './richtext.js';
@@ -200,10 +200,18 @@ function layerToSVG(L, dpi) {
     case 'rect': case 'ellipse': {
       if (Array.isArray(L.cuts) && L.cuts.length) {
         const c = layerCenter(L);
-        const d = pathD(shiftCmds(shapeCmds(L), L.x, L.y));
-        inner = `<path d="${d}" fill-rule="evenodd" fill="${L.fillOn ? L.fill : 'none'}" ` +
-          `stroke="${L.strokeOn ? L.stroke : 'none'}" stroke-width="${fmt(L.strokeW)}"${dashAttr(L)}` +
-          `${rotAttr(L, c.x, c.y)}/>`;
+        const clipId = `cut-${L.id}`;
+        const dBase = pathD(shiftCmds(baseCmds(L), L.x, L.y));
+        const dAll = pathD(shiftCmds(shapeCmds(L), L.x, L.y));
+        // holes are clipped to the outline, and the outline is stroked separately so its stroke is
+        // not half cut away
+        inner = `<clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><path d="${dBase}"/></clipPath>` +
+          `<g${rotAttr(L, c.x, c.y)}>` +
+          `<path d="${dAll}" clip-path="url(#${clipId})" fill-rule="evenodd" ` +
+          `fill="${L.fillOn ? L.fill : 'none'}" ` +
+          `stroke="${L.strokeOn ? L.stroke : 'none'}" stroke-width="${fmt(L.strokeW)}"${dashAttr(L)}/>` +
+          (L.strokeOn ? `<path d="${dBase}" fill="none" stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}"${dashAttr(L)}/>` : '') +
+          `</g>`;
         return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
       }
     }
