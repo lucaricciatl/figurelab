@@ -312,6 +312,11 @@ function onDown(e) {
       }
     }
     // armed by "Cut with shape…": the next shape clicked becomes the cutter
+    if (state.cutBase && state.tool !== 'select') {
+      // drawing a new shape must win over a cut that was left armed
+      state.cutBase = null;
+      state.hoverCut = null;
+    }
     if (state.cutBase) {
       const base = findLayer(state.cutBase);
       const target = topLayerAt(state.doc, p, screenToMm(drag.touch ? 10 : 4));
@@ -999,6 +1004,9 @@ export function setTool(t) {
   state.tool = t;
   state.cropEdit = null;
   state.warpEdit = null;
+  // a tool left waiting for its cutter would swallow the next click, so choosing a tool ends it
+  state.cutBase = null;
+  state.hoverCut = null;
   emit('tool');
   updateCursor();
   draw();

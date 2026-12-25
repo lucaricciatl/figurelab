@@ -664,6 +664,39 @@ export async function run() {
     draw();
   }
 
+  // ---------------------------------------------------------------- drawing still works
+  {
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const seed = layerDefaults('rect', { x: 20, y: 20, w: 40, h: 30, fill: '#ffffff', strokeOn: true, name: 'seed' });
+    state.doc.layers.push(seed);
+    fitPage(); draw();
+    // a cut left armed must not eat the next drawing gesture
+    state.cutBase = seed.id;
+    setTool('rect');
+    const cleared = !state.cutBase;
+    const cv = document.querySelector('#cv');
+    const rr = cv.getBoundingClientRect();
+    const a = docToScreen({ x: 100, y: 40 }), b2 = docToScreen({ x: 150, y: 70 });
+    const pe = (t, p2, btn) => cv.dispatchEvent(new PointerEvent(t, {
+      bubbles: true, clientX: p2.x + rr.left, clientY: p2.y + rr.top, button: 0, buttons: btn,
+      pointerId: 1, isPrimary: true, pointerType: 'mouse',
+    }));
+    pe('pointerdown', a, 1); pe('pointermove', b2, 1); pe('pointerup', b2, 0);
+    const made = state.doc.layers.length === 2 && state.doc.layers[1].type === 'rect'
+      && Math.abs(state.doc.layers[1].w - 50) < 2;
+    // and so does the ellipse tool
+    setTool('ellipse');
+    pe('pointerdown', a, 1); pe('pointermove', b2, 1); pe('pointerup', b2, 0);
+    const madeEllipse = state.doc.layers.length === 3 && state.doc.layers[2].type === 'ellipse';
+    check('Tool 1 drawing a new shape works, even after the cut tool was armed',
+      cleared && made && madeEllipse, { cleared, made, madeEllipse, layers: state.doc.layers.map(l => l.type) });
+    setTool('select');
+    state.doc.layers = [];
+    state.cutBase = null;
+    draw();
+  }
+
   // ---------------------------------------------------------------- rounded rectangles
   {
     const { shapeCmds, cornerRadii, hasPerCorner } = await import('./cut.js');

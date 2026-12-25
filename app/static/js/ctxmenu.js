@@ -6,7 +6,7 @@ import { openMenu } from './menu.js';
 import { resetWarp, has3d } from './warp.js';
 import { hasBend, resetBend, canBend } from './bend.js';
 import { screenToDoc, screenToMm, syncTextMetrics, draw } from './render.js';
-import { enterCrop, enterWarp, alignSelection } from './interact.js';
+import { enterCrop, enterWarp, alignSelection, setTool } from './interact.js';
 import { renderLayers, renderInspector, refreshLive } from './inspector.js';
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318' : 'Ctrl+';
@@ -156,6 +156,7 @@ function objectMenuItems(ctx) {
       title: 'Then click the shape that should be cut out of this one',
       action: () => {
         state.cutBase = one.id;
+        setTool('select');
         const cv = document.querySelector('#cv');
         if (cv) cv.style.cursor = 'crosshair';
         emit('toast', 'Click the shape to cut with');
