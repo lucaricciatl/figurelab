@@ -411,7 +411,7 @@ export async function buildPDF(opts = {}) {
           page.clipCmds(base, { rot: L.rot, cx: c.x, cy: c.y });
           page.cmdsPath(all, {
             fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
-            lw: L.strokeW, dash: dashArray(L), alpha, blend, evenOdd: false, noTransform: true,
+            lw: L.strokeW, dash: dashArray(L), alpha, blend, evenOdd: true, noTransform: true,
           });
           if (L.strokeOn) page.cmdsPath(base, { stroke: L.stroke, lw: L.strokeW, dash: dashArray(L), noTransform: true });
           page.restore();

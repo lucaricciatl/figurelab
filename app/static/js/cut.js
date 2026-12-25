@@ -24,37 +24,13 @@ function place(cmds, w, h, cx, cy, angDeg) {
   });
 }
 
-// Walk a closed path backwards: same outline, opposite winding.
-function reverseCmds(cmds) {
-  const segs = [];
-  let start = null, cur = null;
-  for (const c of cmds) {
-    if (c.t === 'M') { start = { x: c.x, y: c.y }; cur = start; }
-    else if (c.t === 'L') { segs.push({ t: 'L', from: cur, to: { x: c.x, y: c.y } }); cur = { x: c.x, y: c.y }; }
-    else if (c.t === 'C') {
-      segs.push({ t: 'C', from: cur, c1: { x: c.x1, y: c.y1 }, c2: { x: c.x2, y: c.y2 }, to: { x: c.x, y: c.y } });
-      cur = { x: c.x, y: c.y };
-    }
-  }
-  if (!segs.length) return cmds;
-  const out = [{ t: 'M', x: segs[0].from.x, y: segs[0].from.y }];
-  for (let i = segs.length - 1; i >= 0; i--) {
-    const sg = segs[i];
-    if (sg.t === 'L') out.push({ t: 'L', x: sg.from.x, y: sg.from.y });
-    else out.push({ t: 'C', x1: sg.c2.x, y1: sg.c2.y, x2: sg.c1.x, y2: sg.c1.y, x: sg.from.x, y: sg.from.y });
-  }
-  out.push({ t: 'Z' });
-  return out;
-}
-
-// Outline of a hole, in the base layer's local millimetres.
-// The hole is walked the other way round from the outline so that overlapping holes stay open:
-// with the same winding the nonzero rule would fill the overlap back in, and with even-odd two
-// overlapping holes cancel each other out in the middle — the old hole would look cut by the new one.
+// Outline of a hole, in the base layer's local millimetres. Winding does not matter: the canvas
+// erases holes (so overlapping holes stay open) and the exporters use the even-odd rule, baking the
+// overlapping case to a raster.
 export function holeCmds(h) {
   const w = Math.max(0.01, h.rx * 2), hh = Math.max(0.01, h.ry * 2);
   const shape = h.kind === 'ellipse' ? 'ellipse' : (h.radius > 0 ? 'round' : 'rect');
-  return reverseCmds(place(frameCmds(shape, w, hh, h.radius || 0), w, hh, h.cx, h.cy, h.ang));
+  return place(frameCmds(shape, w, hh, h.radius || 0), w, hh, h.cx, h.cy, h.ang);
 }
 
 // Base outline plus every hole, as one list of M / L / C / Z commands.

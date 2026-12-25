@@ -1142,10 +1142,10 @@ export async function run() {
 
     // the same shape reaches SVG and PDF as one even-odd path
     const svg = buildSVG(200, false);
-    check('W5 the SVG writes one path with the holes wound against it',
-      (svg.match(/fill-rule="nonzero"/g) || []).length === 2 && (svg.match(/clipPath/g) || []).length >= 2
+    check('W5 the SVG writes one even-odd path, clipped to the outline',
+      (svg.match(/fill-rule="evenodd"/g) || []).length === 2 && (svg.match(/clipPath/g) || []).length >= 2
       && (svg.match(/C /g) || []).length >= 4,
-      { nonzero: (svg.match(/fill-rule="nonzero"/g) || []).length, clip: (svg.match(/clipPath/g) || []).length, curves: (svg.match(/C /g) || []).length });
+      { evenodd: (svg.match(/fill-rule="evenodd"/g) || []).length, clip: (svg.match(/clipPath/g) || []).length, curves: (svg.match(/C /g) || []).length });
 
     // undo takes the cut back
     undo();
@@ -1153,6 +1153,29 @@ export async function run() {
     check('W6 undo restores the cutter and removes the hole',
       state.doc.layers.length === 3 && !!restored && !(restored.cuts || []).length,
       { layers: state.doc.layers.length, cuts: ((restored || {}).cuts || []).length });
+
+    // a hole outline must be the shape it says it is: a rect hole needs four corners, not a
+    // triangle, otherwise it draws a diagonal across the shape
+    const { holeCmds } = await import('./cut.js');
+    const area = cmds => {
+      let a = 0, cur = null, first = null;
+      for (const c of cmds) {
+        if (c.t === 'M') { cur = { x: c.x, y: c.y }; first = cur; }
+        else if (c.t === 'L') { a += cur.x * c.y - c.x * cur.y; cur = { x: c.x, y: c.y }; }
+        else if (c.t === 'C') { a += cur.x * c.y - c.x * cur.y; cur = { x: c.x, y: c.y }; }
+        else if (c.t === 'Z' && cur && first) { a += cur.x * first.y - first.x * cur.y; }
+      }
+      return Math.abs(a / 2);
+    };
+    const rectHole = { kind: 'rect', cx: 30, cy: 20, rx: 8, ry: 6, ang: 0 };
+    const ellHole = { kind: 'ellipse', cx: 30, cy: 20, rx: 8, ry: 6, ang: 0 };
+    const rectArea = area(holeCmds(rectHole));
+    const ellArea = area(holeCmds(ellHole));
+    const corners = holeCmds(rectHole).filter(c => c.t === 'L' || c.t === 'M').length;
+    check('Cut 11 a rectangular hole is a rectangle, not a triangle',
+      Math.abs(rectArea - 16 * 12) < 0.5 && ellArea > 90 && ellArea < 160 && corners === 4,
+      // the polygon through a cubic circle's on-curve points is a rhombus: 2·rx·ry at least
+      { rectArea: +rectArea.toFixed(1), expected: 192, ellipseArea: +ellArea.toFixed(1), corners });
 
     // a hole must follow its shape when the shape is resized
     state.doc.layers = [];
@@ -1216,13 +1239,13 @@ export async function run() {
     // and the export follows: overlapping holes are baked, a single hole stays a vector path
     const svgOv = (await import('./export.js')).buildSVG();
     const markOv = typeof svgOv === 'string' ? svgOv : (svgOv.svg || svgOv.markup || '');
-    const bakedForOverlap = /<image [^>]*x="30"/.test(markOv) && !/fill-rule="nonzero"/.test(markOv);
+    const bakedForOverlap = /<image [^>]*x="30"/.test(markOv) && !/fill-rule="evenodd"/.test(markOv);
     pl2.cuts = pl2.cuts.slice(0, 1);
     const svgOne = (await import('./export.js')).buildSVG();
     const markOne = typeof svgOne === 'string' ? svgOne : (svgOne.svg || svgOne.markup || '');
     check('Cut 8 overlapping holes export as a baked raster, a single hole as a path',
-      bakedForOverlap && /fill-rule="nonzero"/.test(markOne),
-      { bakedForOverlap, singleIsPath: /fill-rule="nonzero"/.test(markOne) });
+      bakedForOverlap && /fill-rule="evenodd"/.test(markOne),
+      { bakedForOverlap, singleIsPath: /fill-rule="evenodd"/.test(markOne) });
 
     state.doc.layers = [];
     draw();

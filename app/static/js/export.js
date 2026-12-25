@@ -215,7 +215,7 @@ function layerToSVG(L, dpi) {
         // not half cut away
         inner = `<clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><path d="${dBase}"/></clipPath>` +
           `<g${rotAttr(L, c.x, c.y)}>` +
-          `<path d="${dAll}" clip-path="url(#${clipId})" fill-rule="nonzero" ` +
+          `<path d="${dAll}" clip-path="url(#${clipId})" fill-rule="evenodd" ` +
           `fill="${L.fillOn ? L.fill : 'none'}" ` +
           `stroke="${L.strokeOn ? L.stroke : 'none'}" stroke-width="${fmt(L.strokeW)}"${dashAttr(L)}/>` +
           (L.strokeOn ? `<path d="${dBase}" fill="none" stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}"${dashAttr(L)}/>` : '') +
