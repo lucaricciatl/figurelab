@@ -7,7 +7,7 @@ import { layoutRich, SCRIPT } from './richtext.js';
 import { headGeometry, rasterLayerToCanvas, renderDeformedRaster, segTangent, layerFrameCmds, layerRasterBox, headSize, headTrim, trimSegments, trimPolyline } from './render.js';
 import { shiftCmds } from './frame.js';
 import { isWarped, isDeformed, has3d } from './warp.js';
-import { shapeCmds, baseCmds, hasPerCorner } from './cut.js';
+import { shapeCmds, baseCmds, hasPerCorner, holesOverlap } from './cut.js';
 import { hasBend } from './bend.js';
 import { standardPdfFamily } from './fonts.js';
 
@@ -394,6 +394,15 @@ export async function buildPDF(opts = {}) {
     }
     switch (L.type) {
       case 'rect': case 'ellipse': {
+        if (Array.isArray(L.cuts) && L.cuts.length && holesOverlap(L)) {
+          // overlapping holes erase cumulatively: bake that rather than XOR the shapes
+          const { canvas, box } = renderDeformedRaster(L, Math.max(dpi, 400));
+          const r = rasterRecord(canvas);
+          images.push({ name: `Im${images.length + 1}`, ...r });
+          page.image(images[images.length - 1].name, box.w, box.h,
+            L.x + box.x + box.w / 2, L.y + box.y + box.h / 2, L.rot, alpha, blend);
+          break;
+        }
         if (Array.isArray(L.cuts) && L.cuts.length) {
           const c = layerCenter(L);
           const base = shiftCmds(baseCmds(L), L.x, L.y);
@@ -402,7 +411,7 @@ export async function buildPDF(opts = {}) {
           page.clipCmds(base, { rot: L.rot, cx: c.x, cy: c.y });
           page.cmdsPath(all, {
             fill: L.fillOn ? L.fill : null, stroke: L.strokeOn ? L.stroke : null,
-            lw: L.strokeW, dash: dashArray(L), alpha, blend, evenOdd: true, noTransform: true,
+            lw: L.strokeW, dash: dashArray(L), alpha, blend, evenOdd: false, noTransform: true,
           });
           if (L.strokeOn) page.cmdsPath(base, { stroke: L.stroke, lw: L.strokeW, dash: dashArray(L), noTransform: true });
           page.restore();

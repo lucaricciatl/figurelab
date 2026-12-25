@@ -5,7 +5,7 @@ import { renderToCanvas, renderLayerRaster, renderDeformedRaster, syncTextMetric
 import { getAsset } from './assets.js';
 import { shiftCmds, pathD } from './frame.js';
 import { isWarped, isDeformed, has3d } from './warp.js';
-import { shapeCmds, baseCmds, hasPerCorner } from './cut.js';
+import { shapeCmds, baseCmds, hasPerCorner, holesOverlap } from './cut.js';
 import { hasBend } from './bend.js';
 import { saveBase64, saveTiff, blobToBase64, downloadBlob, downloadText } from './io.js';
 import { richToSVG } from './richtext.js';
@@ -198,6 +198,14 @@ function layerToSVG(L, dpi) {
       return `<g${opacityAttr(L)}${blendAttr(L)}>${inner}</g>`;
     }
     case 'rect': case 'ellipse': {
+      if (Array.isArray(L.cuts) && L.cuts.length && holesOverlap(L)) {
+        // overlapping holes erase cumulatively, which a single path cannot express: bake it
+        const { canvas, box } = renderDeformedRaster(L, dpi);
+        const c = layerCenter(L);
+        return `<g${opacityAttr(L)}${blendAttr(L)}>` +
+          `<image x="${fmt(L.x + box.x)}" y="${fmt(L.y + box.y)}" width="${fmt(box.w)}" height="${fmt(box.h)}" ` +
+          `preserveAspectRatio="none"${rotAttr(L, c.x, c.y)} href="${canvas.toDataURL('image/png')}"/></g>`;
+      }
       if (Array.isArray(L.cuts) && L.cuts.length) {
         const c = layerCenter(L);
         const clipId = `cut-${L.id}`;
@@ -207,7 +215,7 @@ function layerToSVG(L, dpi) {
         // not half cut away
         inner = `<clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><path d="${dBase}"/></clipPath>` +
           `<g${rotAttr(L, c.x, c.y)}>` +
-          `<path d="${dAll}" clip-path="url(#${clipId})" fill-rule="evenodd" ` +
+          `<path d="${dAll}" clip-path="url(#${clipId})" fill-rule="nonzero" ` +
           `fill="${L.fillOn ? L.fill : 'none'}" ` +
           `stroke="${L.strokeOn ? L.stroke : 'none'}" stroke-width="${fmt(L.strokeW)}"${dashAttr(L)}/>` +
           (L.strokeOn ? `<path d="${dBase}" fill="none" stroke="${L.stroke}" stroke-width="${fmt(L.strokeW)}"${dashAttr(L)}/>` : '') +

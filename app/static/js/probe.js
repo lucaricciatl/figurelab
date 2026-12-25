@@ -1109,9 +1109,10 @@ export async function run() {
 
     // the same shape reaches SVG and PDF as one even-odd path
     const svg = buildSVG(200, false);
-    check('W5 the SVG writes one even-odd path with curves',
-      (svg.match(/fill-rule="evenodd"/g) || []).length === 2 && (svg.match(/C /g) || []).length >= 4,
-      { evenodd: (svg.match(/fill-rule="evenodd"/g) || []).length, curves: (svg.match(/C /g) || []).length });
+    check('W5 the SVG writes one path with the holes wound against it',
+      (svg.match(/fill-rule="nonzero"/g) || []).length === 2 && (svg.match(/clipPath/g) || []).length >= 2
+      && (svg.match(/C /g) || []).length >= 4,
+      { nonzero: (svg.match(/fill-rule="nonzero"/g) || []).length, clip: (svg.match(/clipPath/g) || []).length, curves: (svg.match(/C /g) || []).length });
 
     // undo takes the cut back
     undo();
@@ -1119,6 +1120,40 @@ export async function run() {
     check('W6 undo restores the cutter and removes the hole',
       state.doc.layers.length === 3 && !!restored && !(restored.cuts || []).length,
       { layers: state.doc.layers.length, cuts: ((restored || {}).cuts || []).length });
+
+    // two holes that overlap are one opening: the old hole must not be filled back in
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const pl2 = layerDefaults('rect', { x: 30, y: 30, w: 80, h: 50, fill: '#cfe0ff', strokeOn: true, strokeW: 1.2, name: 'plate2' });
+    const cA = layerDefaults('ellipse', { x: 42, y: 42, w: 26, h: 20, strokeOn: true, name: 'cutA' });
+    const cB = layerDefaults('ellipse', { x: 58, y: 48, w: 26, h: 20, strokeOn: true, name: 'cutB' });
+    state.doc.layers.push(pl2, cA, cB);
+    selectMany([pl2.id, cA.id], cA.id); cutSelection();
+    selectMany([pl2.id, cB.id], cB.id); cutSelection();
+    fitPage(); draw();
+    const cutPage2 = renderToCanvas(160, { transparent: false });
+    const cppm2 = 160 / 25.4;
+    const pxs = (x, y) => cutPage2.getContext('2d').getImageData(Math.round(x * cppm2), Math.round(y * cppm2), 1, 1).data;
+    const pageBg2 = pxs(150, 100);
+    const lens = pxs(60.4, 53.6), body2 = pxs(95.4, 39.6);
+    const same2 = (a, b) => Math.abs(a[0] - b[0]) <= 2 && Math.abs(a[1] - b[1]) <= 2 && Math.abs(a[2] - b[2]) <= 2;
+    check('Cut 7 two overlapping holes stay one opening (the old cut is not filled back)',
+      (pl2.cuts || []).length === 2 && same2(lens, pageBg2) && Math.abs(body2[0] - pageBg2[0]) > 20,
+      { holes: (pl2.cuts || []).length, overlap: [lens[0], lens[1], lens[2]], body: body2[0] });
+
+    // and the export follows: overlapping holes are baked, a single hole stays a vector path
+    const svgOv = (await import('./export.js')).buildSVG();
+    const markOv = typeof svgOv === 'string' ? svgOv : (svgOv.svg || svgOv.markup || '');
+    const bakedForOverlap = /<image [^>]*x="30"/.test(markOv) && !/fill-rule="nonzero"/.test(markOv);
+    pl2.cuts = pl2.cuts.slice(0, 1);
+    const svgOne = (await import('./export.js')).buildSVG();
+    const markOne = typeof svgOne === 'string' ? svgOne : (svgOne.svg || svgOne.markup || '');
+    check('Cut 8 overlapping holes export as a baked raster, a single hole as a path',
+      bakedForOverlap && /fill-rule="nonzero"/.test(markOne),
+      { bakedForOverlap, singleIsPath: /fill-rule="nonzero"/.test(markOne) });
+
+    state.doc.layers = [];
+    draw();
 
     // the dialog lets you say which shape is cut out of which
     state.doc.layers = [];
@@ -1158,13 +1193,16 @@ export async function run() {
     const cutPage = renderToCanvas(160, { transparent: false });
     const cppm = 160 / 25.4;
     const px = (x, y) => cutPage.getContext('2d').getImageData(Math.round(x * cppm), Math.round(y * cppm), 1, 1).data;
-    const outside = px(94, 44);            // inside the cutter, but outside the shape
-    const removed = px(80, 50);            // inside the cutter and inside the shape
-    const body = px(40, 40);
+    // sample off the 10 mm grid, and compare the hole against the page itself rather than a colour
+    const pageBg = px(150, 100);
+    const outside = px(93.4, 43.6);        // inside the cutter, but outside the shape
+    const removed = px(81.4, 51.6);        // inside the cutter and inside the shape
+    const body = px(41.4, 39.6);
+    const same = (a, b) => Math.abs(a[0] - b[0]) <= 2 && Math.abs(a[1] - b[1]) <= 2 && Math.abs(a[2] - b[2]) <= 2;
     check('Cut 3 a hole that straddles the edge is clipped to the shape',
-      outside[0] > 250 && outside[1] > 250 && outside[2] > 250
-      && removed[0] < 60 && body[0] > 180,
-      { outside: [outside[0], outside[1], outside[2]], removed: [removed[0], removed[1], removed[2]], body: body[0] });
+      same(outside, pageBg) && same(removed, pageBg) && Math.abs(body[0] - pageBg[0]) > 20,
+      { outside: [outside[0], outside[1], outside[2]], removed: [removed[0], removed[1], removed[2]],
+        page: [pageBg[0], pageBg[1], pageBg[2]], body: body[0] });
 
     // shapes that do not touch: the action must change nothing at all
     state.doc.layers = [];

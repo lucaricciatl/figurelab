@@ -24,11 +24,37 @@ function place(cmds, w, h, cx, cy, angDeg) {
   });
 }
 
+// Walk a closed path backwards: same outline, opposite winding.
+function reverseCmds(cmds) {
+  const segs = [];
+  let start = null, cur = null;
+  for (const c of cmds) {
+    if (c.t === 'M') { start = { x: c.x, y: c.y }; cur = start; }
+    else if (c.t === 'L') { segs.push({ t: 'L', from: cur, to: { x: c.x, y: c.y } }); cur = { x: c.x, y: c.y }; }
+    else if (c.t === 'C') {
+      segs.push({ t: 'C', from: cur, c1: { x: c.x1, y: c.y1 }, c2: { x: c.x2, y: c.y2 }, to: { x: c.x, y: c.y } });
+      cur = { x: c.x, y: c.y };
+    }
+  }
+  if (!segs.length) return cmds;
+  const out = [{ t: 'M', x: segs[0].from.x, y: segs[0].from.y }];
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const sg = segs[i];
+    if (sg.t === 'L') out.push({ t: 'L', x: sg.from.x, y: sg.from.y });
+    else out.push({ t: 'C', x1: sg.c2.x, y1: sg.c2.y, x2: sg.c1.x, y2: sg.c1.y, x: sg.from.x, y: sg.from.y });
+  }
+  out.push({ t: 'Z' });
+  return out;
+}
+
 // Outline of a hole, in the base layer's local millimetres.
+// The hole is walked the other way round from the outline so that overlapping holes stay open:
+// with the same winding the nonzero rule would fill the overlap back in, and with even-odd two
+// overlapping holes cancel each other out in the middle — the old hole would look cut by the new one.
 export function holeCmds(h) {
   const w = Math.max(0.01, h.rx * 2), hh = Math.max(0.01, h.ry * 2);
   const shape = h.kind === 'ellipse' ? 'ellipse' : (h.radius > 0 ? 'round' : 'rect');
-  return place(frameCmds(shape, w, hh, h.radius || 0), w, hh, h.cx, h.cy, h.ang);
+  return reverseCmds(place(frameCmds(shape, w, hh, h.radius || 0), w, hh, h.cx, h.cy, h.ang));
 }
 
 // Base outline plus every hole, as one list of M / L / C / Z commands.
@@ -59,6 +85,27 @@ export function shapeCmds(L) {
   const cuts = Array.isArray(L.cuts) ? L.cuts : [];
   for (const h of cuts) out = out.concat(holeCmds(h));
   return out;
+}
+
+// Do two holes of this shape overlap? Their union is what a cutter does, so a pair that overlaps
+// must be erased together, not XOR-ed against each other.
+export function holesOverlap(L) {
+  const cuts = Array.isArray(L.cuts) ? L.cuts : [];
+  const box = h => {
+    const a = (h.ang || 0) * Math.PI / 180;
+    const cos = Math.abs(Math.cos(a)), sin = Math.abs(Math.sin(a));
+    const hx = h.rx * cos + h.ry * sin;
+    const hy = h.rx * sin + h.ry * cos;
+    return { x0: h.cx - hx, y0: h.cy - hy, x1: h.cx + hx, y1: h.cy + hy };
+  };
+  for (let i = 0; i < cuts.length; i++) {
+    const a = box(cuts[i]);
+    for (let j = i + 1; j < cuts.length; j++) {
+      const b2 = box(cuts[j]);
+      if (a.x0 < b2.x1 - 0.01 && b2.x0 < a.x1 - 0.01 && a.y0 < b2.y1 - 0.01 && b2.y0 < a.y1 - 0.01) return true;
+    }
+  }
+  return false;
 }
 
 // Does a hole reach outside the shape? Then the cut has to be clipped to the outline, otherwise a
