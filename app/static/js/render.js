@@ -202,7 +202,12 @@ function paintShape(ctx, L) {
       if (L.strokeOn && L.strokeW > 0) {
         c2.setLineDash(dash); c2.lineWidth = L.strokeW; c2.strokeStyle = L.stroke; c2.lineJoin = 'round';
         c2.beginPath(); tracePath(c2, baseCmds(L)); c2.stroke();
+        // the edge of a hole is only stroked where it is really an edge of the shape: a hole that
+        // reaches past the outline must not leave its own arc hanging outside
+        c2.save();
+        c2.beginPath(); tracePath(c2, baseCmds(L)); c2.clip();
         for (const hole of L.cuts) { c2.beginPath(); tracePath(c2, holeCmds(hole)); c2.stroke(); }
+        c2.restore();
         c2.setLineDash([]);
       }
     });

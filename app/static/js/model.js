@@ -657,6 +657,13 @@ export function scaleLayerBetween(L, snap, from, to) {
   L.y = mapY(snap.y);
   L.w = Math.max(0.5, snap.w * sx);
   L.h = Math.max(0.5, snap.h * sy);
+  // holes live in the shape's own millimetres, so resizing the shape has to carry them along,
+  // otherwise a cut panel gets bigger while its openings stay the size they were
+  if (Array.isArray(snap.cuts) && snap.cuts.length) {
+    const fx = L.w / Math.max(1e-6, snap.w);
+    const fy = L.h / Math.max(1e-6, snap.h);
+    L.cuts = snap.cuts.map(c => ({ ...c, cx: c.cx * fx, cy: c.cy * fy, rx: c.rx * fx, ry: c.ry * fy }));
+  }
   if (L.type === 'text' || L.type === 'label') {
     const f = Math.sqrt(Math.abs(sx * sy)) || 1;
     L.sizePt = Math.max(3, Math.min(400, snap.sizePt * f));

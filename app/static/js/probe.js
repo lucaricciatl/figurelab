@@ -5,7 +5,7 @@ import {
   arrowPoints, arrowPolyline, insertArrowPoint, setArrowPoints, wavyPolyline, arrowEndGeometry, tipStraight, gridCfg,
   figureCfg, applyFigureLineWidth, findLayer, dashArray, canTilt,
   selectionIds, selectMany, withGroups, groupSelection, ungroupSelection, removeSelection, cutSelection,
-  selectionBounds, selectionGroupId, groupRecord,
+  selectionBounds, selectionGroupId, groupRecord, cutWith, snapshotLayer, scaleLayerBetween,
 } from './model.js';
 import { draw, docToScreen, screenToDoc, renderToCanvas, scalePxPerMm, syncTextMetrics, headGeometry, rotateHandleDoc, tiltHandleDoc, selectionBox, handleDocPositions, layerRasterBox, layerMesh, headSize, headTrim, trimSegments, drawGrid } from './render.js';
 import { renderLayers, renderInspector } from './inspector.js';
@@ -1153,6 +1153,45 @@ export async function run() {
     check('W6 undo restores the cutter and removes the hole',
       state.doc.layers.length === 3 && !!restored && !(restored.cuts || []).length,
       { layers: state.doc.layers.length, cuts: ((restored || {}).cuts || []).length });
+
+    // a hole must follow its shape when the shape is resized
+    state.doc.layers = [];
+    state.doc.groups = [];
+    const pan = layerDefaults('rect', { x: 30, y: 30, w: 60, h: 40, fill: '#cfe0ff', strokeOn: true, strokeW: 1.2, name: 'panel' });
+    const hol = layerDefaults('ellipse', { x: 44, y: 38, w: 16, h: 12, name: 'hol' });
+    state.doc.layers.push(pan, hol);
+    cutWith(pan, hol, { noUndo: true });
+    state.doc.layers = state.doc.layers.filter(l => l.id !== hol.id);
+    const c0 = { ...pan.cuts[0] };
+    const snapP = snapshotLayer(pan);
+    scaleLayerBetween(pan, snapP, { x: 30, y: 30, w: 60, h: 40 }, { x: 30, y: 30, w: 120, h: 80 });
+    const c1 = pan.cuts[0];
+    check('Cut 9 resizing a cut shape scales its holes with it',
+      Math.abs(c1.cx - c0.cx * 2) < 0.01 && Math.abs(c1.ry - c0.ry * 2) < 0.01,
+      { before: [+c0.cx.toFixed(1), +c0.cy.toFixed(1), +c0.rx.toFixed(1), +c0.ry.toFixed(1)],
+        after: [+c1.cx.toFixed(1), +c1.cy.toFixed(1), +c1.rx.toFixed(1), +c1.ry.toFixed(1)] });
+
+    // a hole that reaches past the outline must not be stroked outside the shape
+    state.doc.layers = [];
+    const strBase = layerDefaults('rect', { x: 30, y: 30, w: 60, h: 40, fill: '#cfe0ff', strokeOn: true, strokeW: 1.2, name: 'straddle' });
+    const strCut = layerDefaults('ellipse', { x: 78, y: 40, w: 30, h: 22, strokeOn: true, name: 'sc' });
+    state.doc.layers.push(strBase, strCut);
+    cutWith(strBase, strCut, { noUndo: true });
+    state.doc.layers = state.doc.layers.filter(l => l.id !== strCut.id);
+    state.sel = strBase.id; state.selIds = [strBase.id];
+    fitPage(); draw();
+    const strPage = renderToCanvas(160, { transparent: false });
+    const sppm = 160 / 25.4;
+    const spx = (x, y) => strPage.getContext('2d').getImageData(Math.round(x * sppm), Math.round(y * sppm), 1, 1).data;
+    const bgRef = spx(150, 100);
+    const justOutside = spx(91.4, 43.6);     // between the shape's edge and the outer arc of the hole
+    const sameBg = Math.abs(justOutside[0] - bgRef[0]) <= 2 && Math.abs(justOutside[1] - bgRef[1]) <= 2;
+    check('Cut 10 a hole that crosses the edge is not stroked outside the shape',
+      sameBg, { outside: [justOutside[0], justOutside[1], justOutside[2]], page: [bgRef[0], bgRef[1], bgRef[2]] });
+
+    state.doc.layers = [];
+    state.sel = null; state.selIds = [];
+    draw();
 
     // two holes that overlap are one opening: the old hole must not be filled back in
     state.doc.layers = [];

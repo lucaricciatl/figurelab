@@ -22,7 +22,7 @@ import { showModal, hideModal, modalOpen, askTitle, askConfirm } from './modal.j
 import { gallery, wireGallery, showGallery, refresh as refreshGallery, setGalleryNav } from './gallery.js';
 import * as io from './io.js';
 
-const BUILD = '0.6.23';
+const BUILD = '0.6.25';
 const $ = s => document.querySelector(s);
 
 const ui = {
